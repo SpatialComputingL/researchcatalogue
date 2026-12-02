@@ -457,57 +457,11 @@ body {
   stroke-linejoin: round;
 }
 
-.controls-hint {
-  position: fixed;
-  z-index: 1100;
-  left: 16px;
-  bottom: 16px;
-  color: #000;
-  font: italic 12px/1.4 sans-serif;
-}
-
-.controls-hint-button {
-  min-height: 42px;
-  padding: 0 6px;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
-}
-
-.controls-hint-list {
-  position: absolute;
-  left: 0;
-  bottom: 100%;
-  width: max-content;
-  max-width: min(280px, calc(100vw - 32px));
-  margin: 0;
-  padding: 10px 12px;
-  border: 1px solid currentColor;
-  background: #fff;
-  list-style: none;
-}
-
-.controls-hint-list[hidden] { display: none; }
-.controls-hint-list li + li { margin-top: 4px; }
-.controls-hint-reframe {
-  border: 0;
-  padding: 0;
-  color: inherit;
-  background: transparent;
-  font: inherit;
-  text-decoration: underline;
-  cursor: pointer;
-}
-.theme-night .controls-hint { color: #fff; }
-.theme-night .controls-hint-list { background: #000; }
-
 .reading-scale {
   position: fixed;
   z-index: 1100;
   left: calc(16px + var(--reading-offset-x, 0px));
-  bottom: calc(64px + var(--reading-offset-y, 0px));
+  bottom: calc(16px + var(--reading-offset-y, 0px));
   width: 110px;
   height: 148px;
   color: #000;
@@ -1760,18 +1714,6 @@ body:not(.theme-night) .node.group.neutral-gray-group {
 
 .contents-link.contents-plain-link:hover {
   text-decoration: underline !important;
-}
-
-@media (hover: none) and (pointer: coarse) {
-  .controls-hint .guide-mouse {
-    display: none;
-  }
-}
-
-@media not all and ((hover: none) and (pointer: coarse)) {
-  .controls-hint .guide-touch {
-    display: none;
-  }
 }
 
 .contents-link.contents-page-link {

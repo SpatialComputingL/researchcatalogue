@@ -21,8 +21,8 @@ minimap markers follow. Positions persist across page reloads. Reframe fits the
 current layout without changing node positions; Reset restores exported
 positions and fits the full map. Drag Navigation by its toolbar button or either
 side edge. The vertical reading scale at the bottom left shows the current zoom;
-drag it or use the arrow, Home and End keys to change zoom. The controls button
-below it opens a short list of input-specific controls and a Reframe action.
+drag it or use the arrow, Home and End keys to change zoom. Press Space to
+reframe the canvas without changing node positions.
 Group frames have transparent fills, colored borders, and do not
 intercept pointer input; connection lines are layered above the frames. Day/night
 mode follows local time unless a visitor saves a preference.

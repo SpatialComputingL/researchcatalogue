@@ -63,62 +63,6 @@
     localStorage.setItem("spatial-lab-theme", document.body.classList.contains("theme-night") ? "night" : "day");
     syncThemeButton();
   });
-  const controlGuide = document.createElement("div");
-  controlGuide.className = "controls-hint";
-  const controlsButton = document.createElement("button");
-  controlsButton.type = "button";
-  controlsButton.className = "controls-hint-button";
-  controlsButton.setAttribute("aria-expanded", "false");
-  controlsButton.setAttribute("aria-controls", "controls-hint-list");
-  controlsButton.textContent = "controls +";
-  const controlsList = document.createElement("ul");
-  controlsList.id = "controls-hint-list";
-  controlsList.className = "controls-hint-list";
-  controlsList.hidden = true;
-  const controlGuideItems = [
-    ["touch", "drag or two-finger scroll: pan"],
-    ["touch", "pinch: zoom"],
-    ["mouse", "click + drag: pan"],
-    ["mouse", "scroll: pan"],
-    ["mouse", "Ctrl/Cmd + scroll or pinch: zoom"],
-    ["mouse", "Shift/Ctrl/Cmd + drag: zoom"],
-    ["mouse", "Space: reframe"],
-    ["all", "drag the scale to zoom"],
-  ];
-  for (const [kind, text] of controlGuideItems) {
-    const item = document.createElement("li");
-    item.className = `guide-${kind}`;
-    item.textContent = text;
-    controlsList.append(item);
-  }
-  const setControlsOpen = (open) => {
-    controlsList.hidden = !open;
-    controlsButton.setAttribute("aria-expanded", String(open));
-    controlsButton.textContent = open ? "controls −" : "controls +";
-  };
-  const reframeItem = document.createElement("li");
-  const reframeButton = document.createElement("button");
-  reframeButton.type = "button";
-  reframeButton.className = "controls-hint-reframe";
-  reframeButton.textContent = "reframe canvas";
-  reframeButton.addEventListener("click", () => {
-    window.reframeCanvas();
-    setControlsOpen(false);
-    controlsButton.focus({ preventScroll: true });
-  });
-  reframeItem.append(reframeButton);
-  controlsList.append(reframeItem);
-  controlsButton.addEventListener("click", () => setControlsOpen(controlsList.hidden));
-  document.addEventListener("click", (event) => {
-    if (!controlsList.hidden && !controlGuide.contains(event.target)) setControlsOpen(false);
-  });
-  document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && !controlsList.hidden) {
-      setControlsOpen(false);
-      controlsButton.focus();
-    }
-  });
-  controlGuide.append(controlsList, controlsButton);
   const readingScale = document.createElement("div");
   readingScale.className = "reading-scale";
   readingScale.tabIndex = 0;
@@ -126,7 +70,7 @@
   readingScale.setAttribute("aria-label", "Reading scale");
   readingScale.setAttribute("aria-orientation", "vertical");
   readingScale.innerHTML = '<span class="reading-scale-label reading-scale-label-top">long read</span><span class="reading-scale-line"><span class="reading-scale-ticks"></span><span class="reading-scale-marker"></span></span><span class="reading-scale-label reading-scale-label-bottom">short read</span>';
-  document.body.append(controlGuide, readingScale);
+  document.body.append(readingScale);
   const zoomLevelIndicator = document.createElement("output");
   zoomLevelIndicator.className = "zoom-level-indicator";
   zoomLevelIndicator.setAttribute("aria-label", "Current zoom level");
