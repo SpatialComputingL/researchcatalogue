@@ -20,11 +20,14 @@ Desktop nodes can be repositioned with the move cursor; connected lines and
 minimap markers follow. Positions persist across page reloads. Reframe fits the
 current layout without changing node positions; Reset restores exported
 positions and fits the full map. Drag Navigation by its toolbar button or either
-side edge. Group frames have transparent fills, colored borders, and do not
+side edge. The vertical reading scale at the bottom left shows the current zoom;
+drag it or use the arrow, Home and End keys to change zoom. The controls button
+below it opens a short list of input-specific controls and a Reframe action.
+Group frames have transparent fills, colored borders, and do not
 intercept pointer input; connection lines are layered above the frames. Day/night
 mode follows local time unless a visitor saves a preference.
-The toolbar adapts to mobile with Content, Search, Navigation, and Reframe
-controls; Content and Navigation arrows indicate when their panels are open.
+The toolbar adapts to mobile with Content, Search and Navigation controls;
+Content and Navigation arrows indicate when their panels are open.
 On touch screens, two-finger pinching zooms the Canvas directly, nodes are not
 draggable, and the minimap can be moved by its larger header. Mobile zoom has a
 higher minimum scale to avoid rendering failures in iPhone Safari. At overview

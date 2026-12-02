@@ -312,7 +312,7 @@
     </div>
     <h1>Virtual object viewer</h1>
     <details class="heading-section heading-section-h2" open><summary class="heading-summary"><h2 id="virtual_object_viewertox">virtual_object_viewer.tox</h2></summary><p><strong>Layer:</strong> spatial logic (verification)<br>
-<strong>In:</strong> positions (CHOP), shapes (POP)<br>
+<strong>In:</strong> positions (<a href="https://docs.derivative.ca/CHOP" target="_blank" rel="noopener noreferrer">CHOP</a>), shapes (<a href="https://docs.derivative.ca/POP" target="_blank" rel="noopener noreferrer">POP</a>)<br>
 <strong>Out:</strong> 3D preview</p>
 <p>The viewer shows tracked points and virtual objects together in one 3D scene of the lab. Its only job is to check that everything is where you expect it to be. It does not change any data. The physical room is otherwise blind to what the system &quot;thinks&quot;, and the viewer makes that state visible. Most spatial interaction design depends on this view for debugging and for explaining a setup.</p></details>
 <details class="heading-section heading-section-h2" open><summary class="heading-summary"><h2 id="role-in-the-setup">Role in the setup</h2></summary><p>Interaction logic in the lab is invisible: virtual objects have no physical form, and tracking errors cannot be seen in the room. The viewer is where the sensor layer and the spatial-logic layer can be checked together before content is connected to the outputs.</p></details>

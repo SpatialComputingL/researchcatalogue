@@ -63,42 +63,70 @@
     localStorage.setItem("spatial-lab-theme", document.body.classList.contains("theme-night") ? "night" : "day");
     syncThemeButton();
   });
-  const reloadButton = document.createElement("button");
-  reloadButton.type = "button";
-  reloadButton.id = "mobile-reload-button";
-  reloadButton.className = "mobile-reload-button";
-  reloadButton.setAttribute("aria-label", "Reframe canvas");
-  reloadButton.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5"></path><path d="M19 12a7 7 0 1 1-2.05-4.95L20 12"></path></svg>';
-  reloadButton.addEventListener("click", () => window.reframeCanvas?.());
   const controlGuide = document.createElement("div");
-  controlGuide.className = "canvas-controls-guide";
-  controlGuide.setAttribute("role", "note");
-  controlGuide.setAttribute("aria-label", "Canvas controls");
-  const controlGuideTrack = document.createElement("div");
-  controlGuideTrack.className = "canvas-controls-guide-track";
+  controlGuide.className = "controls-hint";
+  const controlsButton = document.createElement("button");
+  controlsButton.type = "button";
+  controlsButton.className = "controls-hint-button";
+  controlsButton.setAttribute("aria-expanded", "false");
+  controlsButton.setAttribute("aria-controls", "controls-hint-list");
+  controlsButton.textContent = "controls +";
+  const controlsList = document.createElement("ul");
+  controlsList.id = "controls-hint-list";
+  controlsList.className = "controls-hint-list";
+  controlsList.hidden = true;
   const controlGuideItems = [
     ["touch", "drag or two-finger scroll: pan"],
     ["touch", "pinch: zoom"],
-    ["touch", "reload button: reframe"],
     ["mouse", "click + drag: pan"],
     ["mouse", "scroll: pan"],
     ["mouse", "Ctrl/Cmd + scroll or pinch: zoom"],
     ["mouse", "Shift/Ctrl/Cmd + drag: zoom"],
     ["mouse", "Space: reframe"],
+    ["all", "drag the scale to zoom"],
   ];
-  for (let copy = 0; copy < 2; copy += 1) {
-    const sequence = document.createElement("div");
-    sequence.className = "canvas-controls-guide-sequence";
-    if (copy) sequence.setAttribute("aria-hidden", "true");
-    for (const [kind, text] of controlGuideItems) {
-      const item = document.createElement("span");
-      item.className = `guide-${kind}`;
-      item.textContent = text;
-      sequence.append(item);
-    }
-    controlGuideTrack.append(sequence);
+  for (const [kind, text] of controlGuideItems) {
+    const item = document.createElement("li");
+    item.className = `guide-${kind}`;
+    item.textContent = text;
+    controlsList.append(item);
   }
-  controlGuide.append(controlGuideTrack);
+  const setControlsOpen = (open) => {
+    controlsList.hidden = !open;
+    controlsButton.setAttribute("aria-expanded", String(open));
+    controlsButton.textContent = open ? "controls −" : "controls +";
+  };
+  const reframeItem = document.createElement("li");
+  const reframeButton = document.createElement("button");
+  reframeButton.type = "button";
+  reframeButton.className = "controls-hint-reframe";
+  reframeButton.textContent = "reframe canvas";
+  reframeButton.addEventListener("click", () => {
+    window.reframeCanvas();
+    setControlsOpen(false);
+    controlsButton.focus({ preventScroll: true });
+  });
+  reframeItem.append(reframeButton);
+  controlsList.append(reframeItem);
+  controlsButton.addEventListener("click", () => setControlsOpen(controlsList.hidden));
+  document.addEventListener("click", (event) => {
+    if (!controlsList.hidden && !controlGuide.contains(event.target)) setControlsOpen(false);
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !controlsList.hidden) {
+      setControlsOpen(false);
+      controlsButton.focus();
+    }
+  });
+  controlGuide.append(controlsList, controlsButton);
+  const readingScale = document.createElement("div");
+  readingScale.className = "reading-scale";
+  readingScale.tabIndex = 0;
+  readingScale.setAttribute("role", "slider");
+  readingScale.setAttribute("aria-label", "Reading scale");
+  readingScale.setAttribute("aria-orientation", "vertical");
+  readingScale.innerHTML = '<span class="reading-scale-label reading-scale-label-top">long read</span><span class="reading-scale-line"><span class="reading-scale-ticks"></span><span class="reading-scale-marker"></span></span><span class="reading-scale-label reading-scale-label-bottom">short read</span>';
+  document.body.append(controlGuide, readingScale);
   const zoomLevelIndicator = document.createElement("output");
   zoomLevelIndicator.className = "zoom-level-indicator";
   zoomLevelIndicator.setAttribute("aria-label", "Current zoom level");
@@ -336,7 +364,7 @@
   const originalZoomBy = window.zoomBy;
   const originalResetZoom = window.resetZoom;
   if (!zoomViewport || !zoomCanvas || typeof originalZoomBy !== "function") return;
-  zoomViewport.append(themeButton, reloadButton, controlGuide);
+  zoomViewport.append(themeButton);
   const mainMapNode = [...zoomCanvas.querySelectorAll(".node[data-node-id]")].find((node) =>
     node.querySelector(".md-card-title-link")?.textContent?.trim().toLowerCase()
       === "abstract spatial computing lab",
@@ -545,6 +573,31 @@
   let targetScale = readTargetScale();
   let focusedNodeScale = 0;
   let focusedNode = null;
+  let readingLimits = zoomLimits();
+  let readingLimitsTimer = 0;
+  const readingProgress = (scale) => {
+    const { minScale, maxScale } = readingLimits;
+    if (maxScale <= minScale) return 0;
+    return Math.max(0, Math.min(1, Math.log(scale / minScale) / Math.log(maxScale / minScale)));
+  };
+  const updateReadingScale = (scale) => {
+    const progress = readingProgress(scale);
+    readingScale.style.setProperty("--reading-progress", String(progress));
+    const accessibleScale = Math.max(readingLimits.minScale, Math.min(readingLimits.maxScale, scale));
+    readingScale.setAttribute("aria-valuenow", String(Math.round(accessibleScale * 1000) / 10));
+    readingScale.setAttribute("aria-valuetext", progress <= 0.001 ? "short read" : progress >= 0.999 ? "long read" : "between");
+  };
+  const refreshReadingLimits = () => {
+    readingLimits = zoomLimits();
+    readingScale.setAttribute("aria-valuemin", String(Math.round(readingLimits.minScale * 1000) / 10));
+    readingScale.setAttribute("aria-valuemax", String(Math.round(readingLimits.maxScale * 1000) / 10));
+    updateReadingScale(targetScale);
+  };
+  const deferReadingLimits = () => {
+    window.clearTimeout(readingLimitsTimer);
+    readingLimitsTimer = window.setTimeout(refreshReadingLimits, 200);
+  };
+  refreshReadingLimits();
   const heightFitScale = (bounds = boundsForVisibleNodes()) =>
     Math.min(1, Math.max(100, zoomViewport.clientHeight - 64) / bounds.height);
   let fitToViewport = true;
@@ -599,6 +652,8 @@
   let lastDetailScale = 0;
   const setRenderedScale = (scale) => {
     targetScale = scale;
+    updateReadingScale(scale);
+    deferReadingLimits();
     const zoomPercentage = `${Math.round(scale * 100)}%`;
     zoomLevelIndicator.value = zoomPercentage;
     zoomLevelIndicator.textContent = zoomPercentage;
@@ -753,6 +808,79 @@
       }
     }
   };
+  const scaleLine = readingScale.querySelector(".reading-scale-line");
+  const zoomToReadingProgress = (progress) => {
+    const amount = Math.max(0, Math.min(1, progress));
+    const nextScale = readingLimits.minScale * (readingLimits.maxScale / readingLimits.minScale) ** amount;
+    const rect = zoomCanvas.getBoundingClientRect();
+    const visualScale = readCanvasScale();
+    const center = viewportContentCenter();
+    fitToViewport = false;
+    setScaleAtWorldPoint(nextScale, {
+      x: (center.x - rect.left) / visualScale,
+      y: (center.y - rect.top) / visualScale,
+    }, center, true);
+  };
+  let readingDrag = null;
+  readingScale.addEventListener("pointerdown", (event) => {
+    if (event.button !== 0 || readingDrag) return;
+    event.preventDefault();
+    refreshReadingLimits();
+    const rect = scaleLine.getBoundingClientRect();
+    readingDrag = { pointerId: event.pointerId, top: rect.top, height: rect.height };
+    readingScale.setPointerCapture(event.pointerId);
+    readingScale.focus({ preventScroll: true });
+    zoomToReadingProgress(1 - (event.clientY - rect.top) / rect.height);
+  });
+  readingScale.addEventListener("pointermove", (event) => {
+    if (!readingDrag || event.pointerId !== readingDrag.pointerId) return;
+    event.preventDefault();
+    zoomToReadingProgress(1 - (event.clientY - readingDrag.top) / readingDrag.height);
+  });
+  const finishReadingDrag = (event) => {
+    if (readingDrag?.pointerId !== event.pointerId) return;
+    readingDrag = null;
+    deferReadingLimits();
+  };
+  readingScale.addEventListener("pointerup", finishReadingDrag);
+  readingScale.addEventListener("pointercancel", finishReadingDrag);
+  readingScale.addEventListener("lostpointercapture", finishReadingDrag);
+  readingScale.addEventListener("keydown", (event) => {
+    if (!["ArrowUp", "ArrowRight", "ArrowDown", "ArrowLeft", "Home", "End"].includes(event.key)) return;
+    event.preventDefault();
+    refreshReadingLimits();
+    const progress = readingProgress(targetScale);
+    const next = event.key === "Home" ? 0 : event.key === "End" ? 1
+      : progress + (event.key === "ArrowUp" || event.key === "ArrowRight" ? 0.05 : -0.05);
+    zoomToReadingProgress(next);
+  });
+  const placeReadingScale = () => {
+    readingScale.style.removeProperty("--reading-offset-x");
+    readingScale.style.removeProperty("--reading-offset-y");
+    if (!minimapPanel || minimapPanel.hidden) return;
+    const scaleRect = readingScale.getBoundingClientRect();
+    const mapRect = minimapPanel.getBoundingClientRect();
+    if (scaleRect.right <= mapRect.left || scaleRect.left >= mapRect.right
+      || scaleRect.bottom <= mapRect.top || scaleRect.top >= mapRect.bottom) return;
+    const upward = scaleRect.bottom - mapRect.top + 8;
+    if (scaleRect.top - upward >= 72) {
+      readingScale.style.setProperty("--reading-offset-y", `${upward}px`);
+    } else if (mapRect.right + 8 + scaleRect.width <= window.innerWidth) {
+      readingScale.style.setProperty("--reading-offset-x", `${mapRect.right + 8 - scaleRect.left}px`);
+    }
+  };
+  if (minimapPanel) {
+    new MutationObserver(placeReadingScale).observe(minimapPanel, {
+      attributes: true,
+      attributeFilter: ["style", "hidden", "class"],
+    });
+    new ResizeObserver(placeReadingScale).observe(minimapPanel);
+  }
+  window.addEventListener("resize", () => {
+    refreshReadingLimits();
+    placeReadingScale();
+  });
+  placeReadingScale();
   const centerMapInViewport = () => {
     const bounds = boundsForVisibleNodes();
     const scale = readCanvasScale();
