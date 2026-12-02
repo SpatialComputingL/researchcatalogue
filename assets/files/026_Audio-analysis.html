@@ -1,0 +1,620 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="generator" content="canvas-html-exporter v1.6.0">
+  <meta name="canvas-html-exporter-build" content="1.6.0-shiki">
+  <title>Audio analysis</title>
+  <!-- Exported by canvas-html-exporter v1.6.0 -->
+  <style>
+    :root { --canvas-color-0: rgb(126, 126, 126); --canvas-color-0-bg: rgba(126, 126, 126, 0.18); --canvas-color-1: rgb(251, 70, 76); --canvas-color-1-bg: rgba(251, 70, 76, 0.18); --canvas-color-2: rgb(233, 151, 63); --canvas-color-2-bg: rgba(233, 151, 63, 0.18); --canvas-color-3: rgb(224, 222, 113); --canvas-color-3-bg: rgba(224, 222, 113, 0.18); --canvas-color-4: rgb(68, 207, 110); --canvas-color-4-bg: rgba(68, 207, 110, 0.18); --canvas-color-5: rgb(83, 223, 221); --canvas-color-5-bg: rgba(83, 223, 221, 0.18); --canvas-color-6: rgb(168, 130, 255); --canvas-color-6-bg: rgba(168, 130, 255, 0.18); }
+    html, body { margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #f4f6f9;
+      color: #24303d;
+      line-height: 1.65;
+    }
+    .md-page-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 14px;
+      margin-bottom: 1em;
+    }
+    .md-page-back-link,
+    .md-page-canvas-link {
+      color: #1967d2;
+      text-decoration: none;
+      font-size: 0.95em;
+      font-weight: 600;
+    }
+    .md-page-back-link:hover,
+    .md-page-canvas-link:hover {
+      text-decoration: underline;
+    }
+    .md-page {
+      max-width: 960px;
+      margin: 32px auto;
+      padding: 32px;
+      background: #ffffff;
+      border: 1px solid #d6dde7;
+      border-radius: 14px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.12);
+    }
+    h1, h2, h3, h4, h5, h6 { line-height: 1.25; margin-top: 1.1em; }
+    h1 { margin-top: 0; }
+    details.heading-section { margin: 0.8em 0; }
+    details.heading-section > summary.heading-summary {
+      position: relative;
+      cursor: pointer;
+      user-select: none;
+      list-style: none;
+    }
+    details.heading-section > summary.heading-summary::-webkit-details-marker { display: none; }
+    details.heading-section > summary.heading-summary h1,
+    details.heading-section > summary.heading-summary h2,
+    details.heading-section > summary.heading-summary h3,
+    details.heading-section > summary.heading-summary h4,
+    details.heading-section > summary.heading-summary h5,
+    details.heading-section > summary.heading-summary h6 {
+      display: inline-block;
+      margin: 0 0.35em 0 0;
+      vertical-align: middle;
+    }
+    details.heading-section > summary.heading-summary::before { content: "⌄"; position: absolute; left: -1em; top: 50%; transform: translateY(-50%); line-height: 1; color: #5f6b7a; font-weight: 600; opacity: 0; transition: opacity 0.12s ease; }
+    details.heading-section:not([open]) > summary.heading-summary::before { content: "›"; }
+    details.heading-section > summary.heading-summary:hover::before,
+    details.heading-section > summary.heading-summary:focus-visible::before { opacity: 1; }
+    
+        strong { font-weight: 700; }
+    em { font-style: italic; }
+    del { text-decoration: line-through; }
+    a { color: #1967d2; text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    ul, ol { margin: 0.65em 0; padding-left: 2em; }
+    code {
+      background: rgba(0,0,0,0.06);
+      border-radius: 4px;
+      padding: 0.1em 0.35em;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.92em;
+    }
+    pre, .shiki {
+      margin: 0.9em 0;
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: rgba(0,0,0,0.05);
+      overflow-x: auto;
+    }
+    pre code, .shiki code { padding: 0; background: transparent; }
+    blockquote {
+      margin: 0.9em 0;
+      padding-left: 12px;
+      border-left: 3px solid #1967d2;
+      color: #5f6b7a;
+    }
+    .callout { border-radius: 6px; margin: 0.9em 0; overflow: hidden; border: 1px solid #888; }
+    .callout-title { padding: 5px 10px; font-weight: 600; font-size: 0.88em; letter-spacing: 0.01em; }
+    .callout-content { padding: 4px 10px 6px; }
+    .callout-icon { margin-right: 5px; font-style: normal; display: inline-flex; align-items: center; vertical-align: -0.12em; }
+    .callout-icon svg { width: 1em; height: 1em; fill: currentColor; display: block; }
+        .callout-note { border-color: #027aff; }
+    .callout-note .callout-title { background: rgba(2, 122, 255, 0.18); color: #027aff; }
+    .callout-info { border-color: #027aff; }
+    .callout-info .callout-title { background: rgba(2, 122, 255, 0.18); color: #027aff; }
+    .callout-todo { border-color: #027aff; }
+    .callout-todo .callout-title { background: rgba(2, 122, 255, 0.18); color: #027aff; }
+    .callout-abstract { border-color: #53dfdd; }
+    .callout-abstract .callout-title { background: rgba(83, 223, 221, 0.18); color: #53dfdd; }
+    .callout-summary { border-color: #53dfdd; }
+    .callout-summary .callout-title { background: rgba(83, 223, 221, 0.18); color: #53dfdd; }
+    .callout-tldr { border-color: #53dfdd; }
+    .callout-tldr .callout-title { background: rgba(83, 223, 221, 0.18); color: #53dfdd; }
+    .callout-tip { border-color: #53dfdd; }
+    .callout-tip .callout-title { background: rgba(83, 223, 221, 0.18); color: #53dfdd; }
+    .callout-hint { border-color: #53dfdd; }
+    .callout-hint .callout-title { background: rgba(83, 223, 221, 0.18); color: #53dfdd; }
+    .callout-important { border-color: #53dfdd; }
+    .callout-important .callout-title { background: rgba(83, 223, 221, 0.18); color: #53dfdd; }
+    .callout-success { border-color: #44cf6e; }
+    .callout-success .callout-title { background: rgba(68, 207, 110, 0.18); color: #44cf6e; }
+    .callout-check { border-color: #44cf6e; }
+    .callout-check .callout-title { background: rgba(68, 207, 110, 0.18); color: #44cf6e; }
+    .callout-done { border-color: #44cf6e; }
+    .callout-done .callout-title { background: rgba(68, 207, 110, 0.18); color: #44cf6e; }
+    .callout-warning { border-color: #e9973f; }
+    .callout-warning .callout-title { background: rgba(233, 151, 63, 0.18); color: #e9973f; }
+    .callout-caution { border-color: #e9973f; }
+    .callout-caution .callout-title { background: rgba(233, 151, 63, 0.18); color: #e9973f; }
+    .callout-attention { border-color: #e9973f; }
+    .callout-attention .callout-title { background: rgba(233, 151, 63, 0.18); color: #e9973f; }
+    .callout-question { border-color: #e9973f; }
+    .callout-question .callout-title { background: rgba(233, 151, 63, 0.18); color: #e9973f; }
+    .callout-help { border-color: #e9973f; }
+    .callout-help .callout-title { background: rgba(233, 151, 63, 0.18); color: #e9973f; }
+    .callout-faq { border-color: #e9973f; }
+    .callout-faq .callout-title { background: rgba(233, 151, 63, 0.18); color: #e9973f; }
+    .callout-danger { border-color: #fb464c; }
+    .callout-danger .callout-title { background: rgba(251, 70, 76, 0.18); color: #fb464c; }
+    .callout-error { border-color: #fb464c; }
+    .callout-error .callout-title { background: rgba(251, 70, 76, 0.18); color: #fb464c; }
+    .callout-failure { border-color: #fb464c; }
+    .callout-failure .callout-title { background: rgba(251, 70, 76, 0.18); color: #fb464c; }
+    .callout-fail { border-color: #fb464c; }
+    .callout-fail .callout-title { background: rgba(251, 70, 76, 0.18); color: #fb464c; }
+    .callout-missing { border-color: #fb464c; }
+    .callout-missing .callout-title { background: rgba(251, 70, 76, 0.18); color: #fb464c; }
+    .callout-bug { border-color: #fb464c; }
+    .callout-bug .callout-title { background: rgba(251, 70, 76, 0.18); color: #fb464c; }
+    .callout-example { border-color: #a882ff; }
+    .callout-example .callout-title { background: rgba(168, 130, 255, 0.18); color: #a882ff; }
+    .callout-quote { border-color: #9e9e9e; }
+    .callout-quote .callout-title { background: rgba(158, 158, 158, 0.18); color: #9e9e9e; }
+    .callout-cite { border-color: #9e9e9e; }
+    .callout-cite .callout-title { background: rgba(158, 158, 158, 0.18); color: #9e9e9e; }
+    .callout-settings { border-color: #027aff; }
+    .callout-settings .callout-title { background: rgba(2, 122, 255, 0.18); color: #027aff; }
+    .callout-award { border-color: #027aff; }
+    .callout-award .callout-title { background: rgba(2, 122, 255, 0.18); color: #027aff; }
+    details.callout { display: block; }
+    details.callout > summary.callout-title { cursor: pointer; list-style: none; user-select: none; }
+    details.callout > summary.callout-title::-webkit-details-marker { display: none; }
+    details.callout > summary.callout-title::after { content: " ›"; font-size: 0.85em; }
+    details.callout[open] > summary.callout-title::after { content: " ⌄"; }
+    hr { border: none; border-top: 1px solid #d6dde7; margin: 1em 0; }
+    img { display: block; max-width: 100%; border-radius: 8px; margin: 0.8em 0; }
+    table { border-collapse: collapse; width: auto; max-width: 100%; margin: 0.8em 0; }
+    th, td { border: 1px solid #d6dde7; padding: 8px 10px; text-align: left; }
+    .md-embed-block {
+      margin: 0.8em 0;
+    }
+    .pdf-embed-block {
+      margin: 0.8em 0;
+      border: 1px solid #d6dde7;
+      border-radius: 10px;
+      overflow: hidden;
+      background: #ffffff;
+    }
+    .pdf-embed-block iframe {
+      display: block;
+      width: 100%;
+      min-height: 420px;
+      border: none;
+      background: #ffffff;
+    }
+    .file-embed-block,
+    .media-embed-block {
+      margin: 0.8em 0;
+    }
+    .media-embed-block audio,
+    .media-embed-block video { display: block; width: 100%; max-width: 100%; }
+    .file-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35em;
+      padding: 0.4em 0.7em;
+      border-radius: 999px;
+      border: 1px solid #d6dde7;
+      background: #ffffff;
+      color: #24303d;
+      font-weight: 600;
+      text-decoration: none;
+    }
+    .file-chip:hover {
+      text-decoration: underline;
+    }
+    mark.search-highlight {
+      background: rgba(255, 214, 10, 0.45);
+      color: inherit;
+      padding: 0 0.08em;
+      border-radius: 3px;
+    }
+    :target,
+    .target-highlight {
+      background: rgba(255, 214, 10, 0.45);
+      border-radius: 3px;
+      box-shadow: 0 0 0 3px rgba(255, 214, 10, 0.2);
+    }
+    details.target-highlight {
+      padding: 0.08em 0.2em;
+    }
+    .unresolved-link {
+      color: #d64545;
+      font-style: italic;
+    }
+    
+    :root { --contents-panel-width: min(420px, calc(100vw - 32px)); }
+    body { transition: padding-left 0.16s ease; }
+    body.contents-open { padding-left: var(--contents-panel-width); }
+    .page-navigation-button {
+      border: 0;
+      padding: 0;
+      background: transparent;
+      color: #1967d2;
+      font: inherit;
+      font-size: 0.95em;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .page-navigation-button:hover,
+    .page-navigation-button.is-active {
+      text-decoration: underline;
+    }
+    .contents-overlay {
+      position: fixed;
+      inset: 0 auto 0 0;
+      z-index: 40;
+      width: var(--contents-panel-width);
+    }
+    .contents-overlay[hidden] { display: none; }
+    .contents-panel {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      border-right: 1px solid #d6dde7;
+      background: #ffffff;
+      box-shadow: 12px 0 36px rgba(0,0,0,0.22);
+    }
+    .contents-header {
+      padding: 18px 20px;
+      border-bottom: 1px solid #d6dde7;
+    }
+    .contents-header h2 { margin: 0; font-size: 1.15rem; }
+    .contents-navigation {
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow: auto;
+      padding: 10px 20px 24px;
+    }
+    .contents-section h3 {
+      margin: 16px 0 8px;
+      color: #5f6b7a;
+      font-size: 0.78rem;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+    .contents-list { list-style: none; margin: 0; padding: 0; }
+    .contents-list .contents-list {
+      margin-left: 10px;
+      padding-left: 14px;
+      border-left: 1px solid #d6dde7;
+    }
+    .contents-item { margin: 2px 0; }
+    .contents-link {
+      display: block;
+      padding: 7px 9px;
+      border-radius: 7px;
+      color: #1967d2;
+      line-height: 1.35;
+      text-decoration: none;
+      overflow-wrap: anywhere;
+    }
+    .contents-link:hover { background: rgba(0,0,0,0.04); text-decoration: none; }
+    .contents-link.is-current {
+      background: rgba(0,0,0,0.04);
+      color: #24303d;
+      font-weight: 600;
+    }
+    .contents-empty { margin: 18px 0 0; color: #5f6b7a; font-size: 0.9rem; }
+
+  </style>
+  <link rel="stylesheet" href="../../site.css">
+</head>
+<body>
+  <main class="md-page">
+    <div class="md-page-toolbar">
+      
+      <a class="md-page-canvas-link" href="../../index.html" data-restore-canvas-view="root">Canvas</a>
+      <button id="page-navigation-button" class="page-navigation-button" type="button" aria-pressed="false">Navigation</button>
+    </div>
+    <h1>Audio analysis</h1>
+    <details class="heading-section heading-section-h2" open><summary class="heading-summary"><h2 id="audio_analysis_up18tox">audio_analysis_up18.tox</h2></summary><p><strong>Layer:</strong> sound (analysis)<br>
+<strong>In:</strong> none (files and audio devices are chosen in the component; CHOPs are dragged onto an input)<br>
+<strong>Out:</strong> one CHOP per track (<code>low mid high total</code>, 0–1) + <code>out_all</code> + <code>out_audio</code></p>
+<p>This component turns sound into control values for live visuals. It plays or listens to up to eighteen tracks and describes each one with four numbers between 0 and 1: the level of its low, mid and high frequencies and its total level. Tracks can come from sound files, from microphones or audio interfaces, or from another operator in a <a href="https://derivative.ca/" target="_blank" rel="noopener noreferrer">TouchDesigner</a> project. A loudness curve decides how loud a sound has to be to reach 0 or 1, and the panel shows that curve over the levels the material actually used, so it can be fitted without knowledge of audio. For a presentation, one Global copy can hand its sound to student copies and scale them together. It was made for a student assignment working from eight-channel recordings and live audio.</p></details>
+<details class="heading-section heading-section-h2" open><summary class="heading-summary"><h2 id="role-in-the-setup">Role in the setup</h2></summary><p>The component is the way sound enters a visual project. Its level outputs can drive any parameter, for example content shown through <a href="011_Wall-projection.html">Wall projection</a> or <a href="012_Floor-projection.html">Floor projection</a>. <code>out_audio</code> carries the clean sound of each track for components that need audio, such as <a href="003_Ambisonics-sound-control.html">Ambisonics sound control</a>; that connection is not automated.</p></details>
+<details class="heading-section heading-section-h2" open><summary class="heading-summary"><h2 id="technical-specification">Technical specification</h2></summary><details class="heading-section heading-section-h3" open><summary class="heading-summary"><h3 id="inside-the-component">Inside the component</h3></summary><p>The signal passes through the component in this order:</p>
+<ol><li><strong>sources</strong> (<code>slot1</code> to <code>slot18</code>) reads each track from a file, a device, a CHOP, the Global or silence.</li><li><strong>merge</strong> combines the tracks into 18 channels at 48 kHz. From there the signal splits three ways:</li></ol>
+<ul><li><code>out_audio</code>, the clean sound;</li><li>the <strong>monitor mix</strong>;</li><li><strong>sensitivity × mute</strong>, then a <strong>gate</strong>, which feeds the analysis.</li></ul>
+<ol><li>The <strong>analysis</strong> filters each track (low-, band- or high-pass, or unfiltered), measures its <strong>RMS</strong>, converts that to <strong>dB</strong> and maps the start–end range to 0–1. It then applies <strong>bend</strong>, <strong>response</strong> and <strong>intensity</strong>.</li><li>The results leave as <code>out1</code> to <code>outN</code>, <code>out_all</code> and the <strong>panel</strong>.</li></ol>
+<ul><li><strong>sources</strong> holds eighteen track readers. <code>slot1</code> is the original and the others are clones of it, so changes are made in <code>slot1</code> only. The Global&#39;s sound is <code>sources/raw_feed</code>.</li><li><strong>The analysis chain exists once.</strong> All tracks pass through it as channels of the same operators.</li><li><strong>AudioAnalysisExt</strong> (extension) builds the track list from the inputs, translates parameters into the tables <code>sources/rows</code> and <code>sources/meta</code>, handles the role, keeps wires with track names, lays out the panel and handles dragging on it. <code>exec_tick</code> runs it every frame, <code>parexec_settings</code> forwards parameter changes and <code>panelexec_view</code> forwards the mouse.</li><li><strong>meters</strong> draws the panel with one GLSL TOP and Text TOPs.</li></ul>
+<p>The audio runs in CHOPs. Python only sets up what the CHOPs do.</p></details>
+<details class="heading-section heading-section-h3" open><summary class="heading-summary"><h3 id="inputs-and-tracks">Inputs and tracks</h3></summary><p>Parameter sequences with a locked example as block 0. TouchDesigner cannot hide parameters, so the component adds and removes them when <em>Split Channels</em> is switched.</p>
+<table><thead><tr><th>Split Channels</th><th>Audio Inputs</th><th>Audio Tracks</th></tr></thead><tbody><tr><td>off</td><td>Name, File or CHOP, Device, Sensitivity, Mute</td><td>absent</td></tr><tr><td>on</td><td>Name, File or CHOP, Device</td><td>Name, Sensitivity, Mute, one block per channel</td></tr></tbody></table>
+<p>Empty names are filled in (<code>input1</code>); split tracks are <code>input1_chan1</code>, <code>input1_chan2</code>. The component keeps <em>Audio Tracks</em> in step with the inputs, and levels carry over when the toggle is switched. <em>File or CHOP</em> and <em>Device</em> exclude each other: the unused one is greyed. The field is read by its result, so a dragged operator (stored as an expression) works.</p>
+<table><thead><tr><th>Source</th><th>What a track receives</th></tr></thead><tbody><tr><td>File, Split off</td><td>all channels mixed to mono</td></tr><tr><td>File, Split on</td><td>one channel per track</td></tr><tr><td>Audio File In CHOP</td><td>its file, played by the component (the operator&#39;s own cue and trim settings are ignored)</td></tr><tr><td>Other CHOP</td><td>like a file. It must run at audio rate (at least 8000 samples per second)</td></tr><tr><td>Device</td><td>the whole device (mixed, or split), or one chosen input</td></tr></tbody></table>
+<p>The Device list is read from the system; each device is opened once, briefly, to count its inputs.</p></details>
+<details class="heading-section heading-section-h3" open><summary class="heading-summary"><h3 id="playback">Playback</h3></summary><p>All sound files share <em>Play</em>, <em>Restart</em>, <em>Loop</em> and <em>Position</em>, so they stay sample-aligned. Files of equal length loop seamlessly; files of different length play once and restart together when the longest ends. <em>Position</em> shows and sets the playhead as a fraction of the first file track. Microphones and CHOPs are live and unaffected.</p></details>
+<details class="heading-section heading-section-h3" open><summary class="heading-summary"><h3 id="level-analysis">Level analysis</h3></summary><ol><li><strong>Sensitivity</strong> scales each track from −24 dB (0) through unchanged (0.5) to +24 dB (1).</li><li><strong>Gate.</strong> The overall level of the track decides whether it passes: above <em>Quiet Limit</em> (when <em>Remove Quieter Than</em> is on) and below <em>Loud Limit</em> (when <em>Remove Louder Than</em> is on). It opens over about 5 ms and closes over about 80 ms. It is a volume gate, not noise reduction.</li><li><strong>Bands.</strong> <a href="https://docs.derivative.ca/Audio_Filter_CHOP" target="_blank" rel="noopener noreferrer">Audio Filter CHOPs</a> with 24 dB per octave: low below 200 Hz, mid between 200 and 2000 Hz, high above.</li><li><strong>Loudness</strong> is the RMS level per frame, in decibels.</li><li><strong>Curve.</strong> <em>Curve Start</em> (default −60 dB) reads 0 and <em>Curve End</em> (−6 dB) reads 1. <em>Curve Bend</em> raises the result to the power 2^(−2 × bend): above 0 lifts quiet sounds, below 0 holds them down. One curve serves all tracks and bands, and it never adapts by itself.</li><li><strong>Response</strong> smooths each band, for all tracks: rise time is <em>Slowest Attack</em> × *r*², fall time runs from 0.03 s to <em>Slowest Release</em>, also following *r*².</li></ol></details>
+<details class="heading-section heading-section-h3" open><summary class="heading-summary"><h3 id="panel">Panel</h3></summary><p>The panel fills the component and shows <strong>Meters</strong>, the <strong>Curve</strong> or <strong>Both</strong> (default), chosen by clicking those words.</p>
+<ul><li><strong>Meters:</strong> per track a thin white centre line to 100 %, the total as a black box with a white border, high (hatched), mid (grey) and low (white) side by side from left to right, a heavy peak stroke, a red mark at 1, a large track number and the name. A red word appears only for a problem.</li><li><strong>Curve:</strong> loudness from quiet (−80 dB) to loud (0 dB) horizontally, output vertically. A faint band covers the loudness <em>Curve Track</em> used in the last 10 s (5th to 98th percentile, silence ignored), and a dot shows its loudness now.</li></ul>
+<table><thead><tr><th>Drag</th><th>Changes</th></tr></thead><tbody><tr><td>Start or End line</td><td>that value, kept at least 1 dB apart</td></tr><tr><td>Grey band</td><td>Start and End together</td></tr><tr><td>The curve</td><td>Bend</td></tr><tr><td>Double-click the band</td><td>Start and End fit the band</td></tr></tbody></table>
+<p>The viewer must be active for the mouse to reach the panel.</p></details>
+<details class="heading-section heading-section-h3" open><summary class="heading-summary"><h3 id="roles">Roles</h3></summary><table><thead><tr><th></th><th>Standalone</th><th>Global</th><th>Follower with a Global</th></tr></thead><tbody><tr><td>Curve, response, limits, advanced</td><td>own</td><td>own</td><td>own</td></tr><tr><td>Track names, Sensitivity, Mute</td><td>own</td><td>own</td><td>own</td></tr><tr><td>Sound</td><td>own sources</td><td>own sources</td><td>the Global&#39;s while <em>Use Global Sound</em> is on</td></tr><tr><td>Transport</td><td>own</td><td>own</td><td>greyed while following the Global&#39;s sound</td></tr><tr><td>Monitor</td><td>own</td><td>own</td><td>off</td></tr><tr><td>Intensity, Smoothing</td><td>—</td><td>set here</td><td>applied to its outputs and times</td></tr></tbody></table>
+<ul><li>One Global per project; it takes the global operator shortcut <code>AudioMaster</code>. A second one switches back to Standalone.</li><li><em>Use Global Sound</em> (default on) matches each Follower track to the Global track with the same name (not case-sensitive), otherwise the same number. It changes nothing in the Follower&#39;s inputs, tracks or settings.</li><li><strong>Intensity</strong> (0–2) multiplies every Follower output, clamped to 1. <strong>Smoothing</strong> (0.25–4) multiplies every Follower rise and fall time.</li><li><strong>Copy Settings to Global</strong> (Follower) writes its curve, response, limits and advanced values into the Global, only on the press.</li><li>Without a Global a Follower behaves like a Standalone copy, with trims of 1.</li><li>Nothing is sent over the network. Copies on inactive projects should have cooking turned off.</li></ul></details>
+<details class="heading-section heading-section-h3" open><summary class="heading-summary"><h3 id="monitor">Monitor</h3></summary><p>A mono mix of the unmuted tracks, sent to both channels of the <em>Output Device</em>. It stays off in a Follower of a Global, and while a component named <code>Ambisonics_sound_ctrl</code> in the same network is <em>Active</em>.</p></details></details>
+<details class="heading-section heading-section-h2" open><summary class="heading-summary"><h2 id="parameters">Parameters</h2></summary><table><thead><tr><th>Page</th><th>Parameter</th><th>Function</th></tr></thead><tbody><tr><td>Main</td><td>Role, Status</td><td>role and messages</td></tr><tr><td>Main</td><td>Use Global Sound, Copy Settings to Global</td><td>Follower</td></tr><tr><td>Main</td><td>Intensity, Smoothing</td><td>Global</td></tr><tr><td>Main</td><td>Play, Restart, Position, Loop</td><td>transport for sound files</td></tr><tr><td>Main</td><td>Monitor On, Output Device, Monitor Volume</td><td>listening</td></tr><tr><td>Main</td><td>Curve Track, Curve Start, Curve End, Curve Bend</td><td>loudness curve</td></tr><tr><td>Main</td><td>Low, Mid, High, Total Response</td><td>0 snappy – 1 smooth</td></tr><tr><td>Main</td><td>Remove Quieter Than, Quiet Limit (dB)</td><td>lower gate, on at −60 dB</td></tr><tr><td>Main</td><td>Remove Louder Than, Loud Limit (dB)</td><td>upper gate, off at −6 dB</td></tr><tr><td>Main</td><td>Reset</td><td>curve, response and limits to defaults</td></tr><tr><td>Inputs</td><td>Split Channels</td><td>one mixed track per input, or one per channel</td></tr><tr><td>Inputs</td><td>Audio Inputs (+/−)</td><td>Name, File or CHOP, Device (+ Sensitivity, Mute when split is off)</td></tr><tr><td>Inputs</td><td>Audio Tracks (+/−)</td><td>Name, Sensitivity, Mute (split on)</td></tr><tr><td>Advanced</td><td>Low / Mid Split, Mid / High Split</td><td>200 Hz and 2000 Hz</td></tr><tr><td>Advanced</td><td>Slowest Attack, Slowest Release</td><td>0.5 s and 2 s</td></tr><tr><td>Advanced</td><td>Reset</td><td>advanced values to defaults</td></tr></tbody></table></details>
+<details class="heading-section heading-section-h2" open><summary class="heading-summary"><h2 id="outputs">Outputs</h2></summary><ul><li><code>out1</code> … <code>outN</code>: one per track, channels <code>low mid high total</code>. Wires stay with the track name; wires of a removed track return if the name returns in the same session.</li><li><code>out_all</code>: every track in one CHOP, channels <code>&lt;Name&gt;_low</code>, <code>_mid</code>, <code>_high</code>, <code>_total</code>.</li><li><code>out_audio</code>: one clean mono channel per track, named after it.</li></ul></details>
+<details class="heading-section heading-section-h2" open><summary class="heading-summary"><h2 id="starting-point">Starting point</h2></summary><p>The distributed <code>.tox</code> opens with two inputs: <code>music</code>, TouchDesigner&#39;s bundled sample track, and <code>mic</code>, the system default input. Monitor is off.</p></details>
+<details class="heading-section heading-section-h2" open><summary class="heading-summary"><h2 id="test-status">Test status</h2></summary><p>Tested on 30 November 2026 on macOS with TouchDesigner 2025.33230.</p>
+<p><strong>Confirmed</strong></p>
+<ul><li>Silence reads 0; stepped test levels climb to 1 only at or above Curve End.</li><li>Intensity 0.5 halved a Follower&#39;s outputs exactly; trims of 1 made no difference.</li><li>Switching a copy to Follower and back, with <em>Use Global Sound</em> toggled, left its inputs, tracks, settings and a wire unchanged.</li><li>A Follower with no Global ran without errors.</li><li>Every drag and the double-click, through the click handler.</li><li>The exported <code>.tox</code> loads without errors.</li><li>Eight-channel and stereo files, eighteen tracks, a CHOP, the built-in microphone and a virtual two-input device (earlier versions of the same day).</li></ul>
+<p><strong>Not yet tested</strong></p>
+<ul><li>All drags with a real mouse after the final build</li><li>Audible monitor output</li><li>A physical multichannel interface</li><li>Windows and ASIO</li><li>A second computer</li></ul>
+<p><strong>Performance</strong> (one Mac): a Global and two Followers with eight tracks each held 60 fps for 90 s and dropped 22 of 5,386 frames, all in the first two seconds.</p></details>
+<details class="heading-section heading-section-h2" open><summary class="heading-summary"><h2 id="limitations-and-expected-behaviour">Limitations and expected behaviour</h2></summary><ul><li>At most 18 tracks and 18 inputs.</li><li>A parameter cannot be hidden in one block only: a field that does not apply is greyed.</li><li>A loaded copy costs about 2 ms per frame while it cooks.</li><li>With many tracks the <em>Both</em> view gets narrow.</li><li>File paths are resolved from the project folder. Keep sound files inside it.</li></ul></details>
+<details class="heading-section heading-section-h2" open><summary class="heading-summary"><h2 id="relations">Relations</h2></summary><ul><li>→ <a href="011_Wall-projection.html">Wall projection</a>, <a href="012_Floor-projection.html">Floor projection</a> (values driving the content)</li><li>→ <a href="003_Ambisonics-sound-control.html">Ambisonics sound control</a> (<code>out_audio</code>, manual)</li><li>↔ other copies of this component (Global and Followers)</li><li>Hardware: <a href="013_Inventory.html">Inventory</a> (audio interfaces and microphones)</li></ul></details>
+<details class="heading-section heading-section-h2" open><summary class="heading-summary"><h2 id="references">References</h2></summary><ul><li>User README: <a href="027_audio_analysis_up18-README.html">audio_analysis_up18-README</a></li><li>Overview: <a href="001_Lab-Tools.html">Lab Tools</a></li></ul></details>
+  </main>
+  <div id="contents-overlay" class="contents-overlay" hidden>
+    <aside id="contents-panel" class="contents-panel" aria-labelledby="contents-title">
+      <header class="contents-header">
+        <h2 id="contents-title">Navigation</h2>
+      </header>
+      <nav class="contents-navigation" aria-label="Exported pages">
+        <section class="contents-section"><h3>Canvases</h3><ul class="contents-list"><li class="contents-item" data-contents-kind="canvas"><a class="contents-link" href="../../index.html">researchcatalogue</a></li></ul></section>
+        <section class="contents-section"><h3>Pages in this canvas</h3><ul class="contents-list"><li class="contents-item" data-contents-kind="markdown"><a class="contents-link" href="020_360-navigation.html">360 navigation</a></li><li class="contents-item" data-contents-kind="markdown"><a class="contents-link" href="028_Abstract-Spatial-Computing-Lab.html">Abstract Spatial Computing Lab</a></li><li class="contents-item" data-contents-kind="markdown"><a class="contents-link" href="003_Ambisonics-sound-control.html">Ambisonics sound control</a></li><li class="contents-item" data-contents-kind="markdown"><span class="contents-link is-current" aria-current="page">Audio analysis</span></li><li class="contents-item" data-contents-kind="markdown"><a class="contents-link" href="010_Azure-Kinect-cameras.html">Azure Kinect cameras</a></li><li class="contents-item" data-contents-kind="markdown"><a class="contents-link" href="006_Azure-Kinect-sensors.html">Azure Kinect sensors</a></li><li class="contents-item" data-contents-kind="markdown"><a class="contents-link" href="009_Azure-Kinects-calibration.html">Azure Kinects calibration</a></li><li class="contents-item" data-contents-kind="markdown"><a class="contents-link" href="005_Calculations.html">Calculations</a></li><li class="contents-item" data-contents-kind="markdown"><a class="contents-link" href="012_Floor-projection.html">Floor projection</a></li><li class="contents-item" data-contents-kind="markdown"><a class="contents-link" href="013_Inventory.html">Inventory</a></li><li class="contents-item" data-contents-kind="markdown"><a class="contents-link" href="014_Lab-model.html">Lab model</a></li><li class="contents-item" data-contents-kind="markdown"><a class="contents-link" href="001_Lab-Tools.html">Lab Tools</a></li><li class="contents-item" data-contents-kind="markdown"><a class="contents-link" href="002_Max-MSP-ambisonic-renderer.html">Max-MSP ambisonic renderer</a></li><li class="contents-item" data-contents-kind="markdown"><a class="contents-link" href="040_Partner-FilmEU.html">Partner FilmEU</a></li><li class="contents-item" data-contents-kind="markdown"><a class="contents-link" href="021_Simulator.html">Simulator</a></li><li class="contents-item" data-contents-kind="markdown"><a class="contents-link" href="041_Support-STAGEtech.html">Support STAGEtech</a></li><li class="contents-item" data-contents-kind="markdown"><a class="contents-link" href="007_Virtual-object-viewer.html">Virtual object viewer</a></li><li class="contents-item" data-contents-kind="markdown"><a class="contents-link" href="004_Virtual-objects.html">Virtual objects</a></li><li class="contents-item" data-contents-kind="markdown"><a class="contents-link" href="011_Wall-projection.html">Wall projection</a></li></ul></section>
+      </nav>
+    </aside>
+  </div>
+  <script>
+    (() => {
+      
+      const navigationPageId = "root:page:assets/files/026_Audio-analysis.html";
+      const packageRootHref = "../../index.html";
+      const navigationWindowStatePrefix = "canvas-html-exporter-navigation:";
+      const contentsOverlay = document.getElementById("contents-overlay");
+      const navigationButton = document.getElementById("page-navigation-button");
+      let globalNavigationOpen = false;
+      let navigationPageStates = {};
+      let packageViewportStates = {};
+
+      function normalizeNavigationPageStates(value) {
+        if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+        return Object.fromEntries(
+          Object.entries(value).filter((entry) => typeof entry[0] === "string" && typeof entry[1] === "boolean"),
+        );
+      }
+
+      function normalizePackageViewportStates(value) {
+        if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+        return Object.fromEntries(Object.entries(value).filter((entry) => {
+          const state = entry[1];
+          return typeof entry[0] === "string"
+            && state && typeof state === "object" && !Array.isArray(state)
+            && Number.isFinite(state.scale)
+            && Number.isFinite(state.left)
+            && Number.isFinite(state.top);
+        }));
+      }
+
+      function getPackageNavigationScope() {
+        try {
+          const rootUrl = new URL(packageRootHref, window.location.href);
+          return new URL(".", rootUrl).href;
+        } catch {
+          return "";
+        }
+      }
+
+      function readNavigationState() {
+        const params = new URLSearchParams(window.location.search);
+        const globalValue = params.get("navigation");
+        if (globalValue === "open") globalNavigationOpen = true;
+        if (globalValue === "closed") globalNavigationOpen = false;
+        const pageValue = params.get("navigationPages");
+        if (pageValue) {
+          try {
+            navigationPageStates = normalizeNavigationPageStates(JSON.parse(pageValue));
+          } catch {
+            navigationPageStates = {};
+          }
+        }
+        const viewportValue = params.get("canvasViews");
+        if (viewportValue) {
+          try {
+            packageViewportStates = normalizePackageViewportStates(JSON.parse(viewportValue));
+          } catch {
+            packageViewportStates = {};
+          }
+        }
+        if (!window.name.startsWith(navigationWindowStatePrefix)) return;
+        try {
+          const stored = JSON.parse(window.name.slice(navigationWindowStatePrefix.length));
+          if (!stored || stored.scope !== getPackageNavigationScope()) return;
+          if (typeof stored.globalOpen === "boolean") globalNavigationOpen = stored.globalOpen;
+          navigationPageStates = normalizeNavigationPageStates(stored.pageStates);
+          if (Object.prototype.hasOwnProperty.call(stored, "viewportStates")) {
+            packageViewportStates = normalizePackageViewportStates(stored.viewportStates);
+          }
+        } catch {
+          // Ignore unrelated or malformed window state.
+        }
+      }
+
+      function applyNavigationParams(url, restoreCanvasViewId) {
+        url.searchParams.set("navigation", globalNavigationOpen ? "open" : "closed");
+        const pageEntries = Object.entries(navigationPageStates);
+        if (pageEntries.length) {
+          url.searchParams.set("navigationPages", JSON.stringify(Object.fromEntries(pageEntries)));
+        } else {
+          url.searchParams.delete("navigationPages");
+        }
+        const viewportEntries = Object.entries(packageViewportStates);
+        if (viewportEntries.length) {
+          url.searchParams.set("canvasViews", JSON.stringify(Object.fromEntries(viewportEntries)));
+        } else {
+          url.searchParams.delete("canvasViews");
+        }
+        if (restoreCanvasViewId) url.searchParams.set("canvasView", restoreCanvasViewId);
+        else url.searchParams.delete("canvasView");
+      }
+
+      function updateNavigationLinks() {
+        const returnSearchQuery = new URLSearchParams(window.location.search).get("q");
+        document.querySelectorAll('a[href]').forEach((link) => {
+          const href = link.getAttribute("href") || "";
+          if (!href || href.startsWith("#")) return;
+          try {
+            const url = new URL(href, window.location.href);
+            const isLocalTarget = url.protocol === window.location.protocol
+              && (url.protocol === "file:" || url.origin === window.location.origin);
+            if (!isLocalTarget || !url.pathname.toLowerCase().endsWith(".html")) return;
+            applyNavigationParams(url, link.getAttribute("data-restore-canvas-view") || "");
+            if (returnSearchQuery && link.matches(".md-page-back-link, .md-page-canvas-link")) {
+              url.searchParams.set("q", returnSearchQuery);
+            }
+            link.setAttribute("href", url.href);
+          } catch {
+            // Leave malformed or unsupported links unchanged.
+          }
+        });
+      }
+
+      function writeNavigationState() {
+        window.name = navigationWindowStatePrefix + JSON.stringify({
+          scope: getPackageNavigationScope(),
+          globalOpen: globalNavigationOpen,
+          pageStates: navigationPageStates,
+          viewportStates: packageViewportStates,
+        });
+        const url = new URL(window.location.href);
+        applyNavigationParams(url, "");
+        try {
+          window.history.replaceState(null, "", url.href);
+        } catch {
+          // Link propagation below still preserves the chosen state.
+        }
+        updateNavigationLinks();
+      }
+
+      function applyNavigationVisibility(open) {
+        if (!contentsOverlay || !navigationButton) return;
+        contentsOverlay.hidden = !open;
+        document.body.classList.toggle("contents-open", open);
+        navigationButton.classList.toggle("is-active", open);
+        navigationButton.setAttribute("aria-pressed", String(open));
+      }
+
+      function restoreNavigationVisibility() {
+        const hasLocalState = Object.prototype.hasOwnProperty.call(navigationPageStates, navigationPageId);
+        applyNavigationVisibility(hasLocalState ? navigationPageStates[navigationPageId] === true : false);
+      }
+
+      navigationButton.addEventListener("click", () => {
+        const open = contentsOverlay.hidden;
+        navigationPageStates[navigationPageId] = open;
+        applyNavigationVisibility(open);
+        writeNavigationState();
+      });
+
+      readNavigationState();
+      writeNavigationState();
+      restoreNavigationVisibility();
+      window.addEventListener("pageshow", () => {
+        readNavigationState();
+        writeNavigationState();
+        restoreNavigationVisibility();
+      });
+
+      const params = new URLSearchParams(window.location.search);
+      const query = (params.get("q") || "").trim();
+      const navigation = params.get("navigation");
+      const navigationPages = params.get("navigationPages");
+      if (navigation === "open" || navigation === "closed") {
+        document.querySelectorAll('a[href]').forEach((link) => {
+          const href = link.getAttribute("href") || "";
+          if (!href || href.startsWith("#")) return;
+          try {
+            const url = new URL(href, window.location.href);
+            const isLocalTarget = url.protocol === window.location.protocol
+              && (url.protocol === "file:" || url.origin === window.location.origin);
+            if (!isLocalTarget) return;
+            if (!url.pathname.toLowerCase().endsWith(".html")) return;
+            url.searchParams.set("navigation", navigation);
+            if (navigationPages) url.searchParams.set("navigationPages", navigationPages);
+            link.setAttribute("href", url.href);
+          } catch {
+            // Leave malformed or unsupported links unchanged.
+          }
+        });
+      }
+      const root = document.querySelector(".md-page");
+      if (!root) return;
+
+      function decodeHashComponent(value) {
+        try {
+          return decodeURIComponent(value);
+        } catch {
+          return value;
+        }
+      }
+
+      const hashTargetId = decodeHashComponent(String(window.location.hash || "").replace(/^#/, ""));
+      if (hashTargetId) {
+        const target = document.getElementById(hashTargetId);
+        if (target) {
+          const highlightTarget = target.closest("details.heading-section") || target;
+          highlightTarget.classList.add("target-highlight");
+          let parent = target.parentElement;
+          while (parent) {
+            if (parent.tagName === "DETAILS") parent.open = true;
+            parent = parent.parentElement;
+          }
+        }
+      }
+
+      if (!query) return;
+
+      const pattern = new RegExp(query.replace(/[.*+?^()|[\]{}$\\]/g, "\\$&"), "ig");
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+        acceptNode(node) {
+          const parent = node.parentElement;
+          if (!parent) return NodeFilter.FILTER_REJECT;
+          if (["SCRIPT", "STYLE"].includes(parent.tagName)) return NodeFilter.FILTER_REJECT;
+          if (!node.nodeValue || !node.nodeValue.trim()) return NodeFilter.FILTER_REJECT;
+          if (!pattern.test(node.nodeValue)) return NodeFilter.FILTER_REJECT;
+          pattern.lastIndex = 0;
+          return NodeFilter.FILTER_ACCEPT;
+        },
+      });
+
+      const matches = [];
+      let current = walker.nextNode();
+      while (current) {
+        matches.push(current);
+        current = walker.nextNode();
+      }
+
+      for (const textNode of matches) {
+        const text = textNode.nodeValue || "";
+        pattern.lastIndex = 0;
+        const fragment = document.createDocumentFragment();
+        let lastIndex = 0;
+        let match = pattern.exec(text);
+
+        while (match) {
+          if (match.index > lastIndex) {
+            fragment.appendChild(document.createTextNode(text.slice(lastIndex, match.index)));
+          }
+          const mark = document.createElement("mark");
+          mark.className = "search-highlight";
+          mark.textContent = match[0];
+          fragment.appendChild(mark);
+          lastIndex = match.index + match[0].length;
+          match = pattern.exec(text);
+        }
+
+        if (lastIndex < text.length) {
+          fragment.appendChild(document.createTextNode(text.slice(lastIndex)));
+        }
+
+        textNode.parentNode.replaceChild(fragment, textNode);
+      }
+    })();
+  </script>
+</body>
+</html>
