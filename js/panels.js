@@ -1795,6 +1795,7 @@ export function mountPanels(canvasApi = window.__catalogueCanvas) {
   }, true);
 
   const mobileQuery = matchMedia("(max-width: 760px)");
+  let readingScaleHome = null;
   function setMobileState() {
     const mobile = mobileQuery.matches;
     document.body.classList.toggle("sp-mobile-panels", mobile);
@@ -1802,6 +1803,14 @@ export function mountPanels(canvasApi = window.__catalogueCanvas) {
     const minimapButton = document.querySelector("#minimap-toolbar-button");
     if (mobile && minimap) minimap.hidden = true;
     if (minimapButton) minimapButton.hidden = mobile;
+    // Phone: the ruler runs along the left edge. Draw it inside the panel layout, under the
+    // neighbour labels, so labels at the panel edge sit on top of it and stay tappable.
+    if (mobile && readingScale.parentElement !== layout) {
+      readingScaleHome = readingScaleHome || { parent: readingScale.parentElement, next: readingScale.nextSibling };
+      layout.append(readingScale);
+    } else if (!mobile && readingScaleHome && readingScale.parentElement === layout) {
+      readingScaleHome.parent.insertBefore(readingScale, readingScaleHome.next?.parentNode === readingScaleHome.parent ? readingScaleHome.next : null);
+    }
     if (mobile && activeLevel === 1) selectLevel(1);
     updateMapOverlay();
   }

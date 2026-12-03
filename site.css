@@ -2532,8 +2532,9 @@ body.sp-resizing {
 }
 
 .sp-mobile-panels .reading-scale {
-  /* Starts below the header, the map/text/node pills and the panel title row; stays under menus */
-  z-index: 950;
+  /* Starts below the header, the map/text/node pills and the panel title row. Lives inside the
+     panel layout on a phone: above cards (z 1-2), under the neighbour labels (z 4) and menus. */
+  z-index: 3;
   top: calc(var(--rc-toolbar-h, 70px) + 44px + 30px);
   bottom: 0;
   left: 0;
