@@ -1627,12 +1627,15 @@
   // scroll position jumps by a whole period, so content leaving one edge returns on the other.
   const wrapPeriod = () => {
     const bounds = boundsForVisibleNodes();
-    const pad = 400;
+    const scale = readCanvasScale() || 0.1;
+    const gapX = Math.max(400, (zoomViewport.clientWidth / scale) * 0.95);
+    const gapY = Math.max(400, (zoomViewport.clientHeight / scale) * 0.95);
     return {
-      left: bounds.left - pad,
-      top: bounds.top - pad,
-      width: bounds.width + pad * 2,
-      height: bounds.height + pad * 2,
+      bounds, gapX, gapY,
+      left: bounds.left - gapX / 2,
+      top: bounds.top - gapY / 2,
+      width: bounds.width + gapX,
+      height: bounds.height + gapY,
     };
   };
   let ghostRoot = null;
@@ -1650,9 +1653,10 @@
         const tile = document.createElement("div");
         tile.className = "rc-ghost-tile";
         tile.style.transform = `translate(${i * period.width}px, ${j * period.height}px)`;
+        const bb = period.bounds;
         const range = (k, start, size) => (k < 0 ? [start + size * 0.95, start + size] : k > 0 ? [start, start + size * 0.05] : [start, start + size]);
-        const [x0, x1] = range(i, period.left, period.width);
-        const [y0, y1] = range(j, period.top, period.height);
+        const [x0, x1] = range(i, bb.left, bb.width);
+        const [y0, y1] = range(j, bb.top, bb.height);
         tile.style.clipPath = `polygon(${x0}px ${y0}px, ${x1}px ${y0}px, ${x1}px ${y1}px, ${x0}px ${y1}px)`;
         for (const source of sources) {
           const clone = source.cloneNode(true);
@@ -1684,10 +1688,11 @@
     const y1 = (view.bottom - rect.top) / scale;
     let dx = 0;
     let dy = 0;
-    if (x0 >= period.left + period.width * 0.95) dx = -period.width * scale;
-    else if (x1 < period.left + period.width * 0.05) dx = period.width * scale;
-    if (y0 >= period.top + period.height * 0.95) dy = -period.height * scale;
-    else if (y1 < period.top + period.height * 0.05) dy = period.height * scale;
+    const bb = period.bounds;
+    if (x0 >= bb.left + bb.width * 0.95) dx = -period.width * scale;
+    else if (x1 < bb.left + bb.width * 0.05) dx = period.width * scale;
+    if (y0 >= bb.top + bb.height * 0.95) dy = -period.height * scale;
+    else if (y1 < bb.top + bb.height * 0.05) dy = period.height * scale;
     if (!dx && !dy) return;
     wrapping = true;
     zoomViewport.scrollLeft += dx;
@@ -1702,6 +1707,12 @@
     ghostTimer = window.setTimeout(() => { if (!matchMedia("(max-width: 700px)").matches) buildGhosts(); }, delay);
   };
   scheduleGhosts(1600);
+  window.setInterval(() => {
+    const period = window.__rcWrap;
+    if (!period || zoomAnimationFrame || zoomViewport.classList.contains("is-panning")) return;
+    const want = Math.max(400, (zoomViewport.clientWidth / (readCanvasScale() || 0.1)) * 0.95);
+    if (Math.abs(want - period.gapX) / period.gapX > 0.15) scheduleGhosts(0);
+  }, 700);
   window.addEventListener("pointerup", (event) => {
     if (event.target instanceof Element && event.target.closest(".node")) scheduleGhosts(500);
   }, true);
