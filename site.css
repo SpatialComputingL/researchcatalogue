@@ -3044,3 +3044,22 @@ body.rc-lod #canvas svg { opacity: 0.5; }
 body.rc-map-narrow .minimap { display: none !important; }
 
 .rc-ghost-root[hidden] { display: none !important; }
+
+/* Folding is disabled, so the decorative chevrons are removed (they were read aloud ~300 times) */
+.node-content details.heading-section > summary.heading-summary::before,
+.md-card-preview details.heading-section > summary.heading-summary::before,
+.single-page-body details.heading-section > summary.heading-summary::before { content: "" !important; }
+.node-content details.callout[open] > summary.callout-title::after,
+.single-page-body details.callout[open] > summary.callout-title::after { content: "" !important; }
+
+@media (prefers-reduced-motion: reduce) {
+  .sp-panel-slot, .sp-panel-slot:not([hidden]), .sp-divider, .toolbar, .tour-caption, .tour-menu {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+.rc-debug {
+  position: fixed; z-index: 3000; right: 6px; bottom: 6px;
+  padding: 2px 6px; background: #000; color: #0f0; font: 11px/1.4 monospace; pointer-events: none;
+}

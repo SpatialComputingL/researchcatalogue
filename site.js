@@ -1752,4 +1752,38 @@
   window.addEventListener("pointerup", (event) => {
     if (event.target instanceof Element && event.target.closest(".node")) scheduleGhosts(500);
   }, true);
+
+  // Keyboard: Esc closes the top panel, +/- zoom the map.
+  window.addEventListener("keydown", (event) => {
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    if (event.target instanceof Element && event.target.closest("input, textarea, select, [contenteditable='true'], .reading-scale")) return;
+    const api = window.__cataloguePanels;
+    if (event.key === "Escape" && api) {
+      const state = api.getPanelState();
+      const level = state.panel3Open ? 3 : state.panel2Open ? 2 : 0;
+      if (level) { event.preventDefault(); api.closePanel(level, true); }
+    } else if (event.key === "+" || event.key === "=" || event.key === "-") {
+      event.preventDefault();
+      window.zoomBy(event.key === "-" ? 1 / 1.25 : 1.25, viewportContentCenter(), false, true);
+    }
+  });
+
+  // ?debug shows fps and DOM size.
+  if (new URLSearchParams(location.search).has("debug")) {
+    const box = document.createElement("div");
+    box.className = "rc-debug";
+    document.body.append(box);
+    let frames = 0;
+    let last = performance.now();
+    const tick = (now) => {
+      frames += 1;
+      if (now - last >= 1000) {
+        box.textContent = `${frames} fps · ${document.getElementsByTagName("*").length} DOM · ${Math.round(readCanvasScale() * 1000) / 10}%`;
+        frames = 0;
+        last = now;
+      }
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }
 })();
