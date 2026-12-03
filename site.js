@@ -522,8 +522,7 @@
   let maxProgressCap = null;
   const capScale = () => {
     if (maxProgressCap === null) return Infinity;
-    const { minScale, maxScale } = readingLimits;
-    return Math.min(0.16, minScale * (maxScale / minScale) ** maxProgressCap);
+    return 0.14;
   };
   const readingProgress = (scale) => {
     const { minScale, maxScale } = readingLimits;
@@ -1246,7 +1245,7 @@
 
   let clampingPan = false;
   const clampPanToContent = () => {
-    if (clampingPan || zoomAnimationFrame || !canvasLayout) return;
+    if (clampingPan || zoomAnimationFrame || !canvasLayout || window.__rcWrap) return;
     const bounds = boundsForVisibleNodes();
     const scale = readCanvasScale();
     const canvasRect = zoomCanvas.getBoundingClientRect();
@@ -1510,6 +1509,10 @@
     zoomToProgress: zoomToReadingProgress,
     setMaxProgress(value) {
       maxProgressCap = value;
+      if (value !== null && targetScale > capScale() + 0.0005) {
+        const center = viewportContentCenter();
+        window.zoomBy(capScale() / targetScale, center, false, true);
+      }
     },
     frameCanvas: () => frameCanvas(),
   };
@@ -1618,5 +1621,82 @@
   window.addEventListener("pointerup", (event) => {
     rescaleNoteDrag(event);
     noteDragStart = null;
+  }, true);
+
+  // Infinite map: ghost copies of the canvas sit one period away on every side and the
+  // scroll position jumps by a whole period, so content leaving one edge returns on the other.
+  const wrapPeriod = () => {
+    const bounds = boundsForVisibleNodes();
+    const pad = 400;
+    return {
+      left: bounds.left - pad,
+      top: bounds.top - pad,
+      width: bounds.width + pad * 2,
+      height: bounds.height + pad * 2,
+    };
+  };
+  let ghostRoot = null;
+  const buildGhosts = () => {
+    ghostRoot?.remove();
+    const period = wrapPeriod();
+    const sources = [...zoomCanvas.children].filter((child) => !child.classList.contains("rc-ghost-root"));
+    ghostRoot = document.createElement("div");
+    ghostRoot.className = "rc-ghost-root";
+    ghostRoot.setAttribute("aria-hidden", "true");
+    ghostRoot.inert = true;
+    for (let i = -1; i <= 1; i += 1) {
+      for (let j = -1; j <= 1; j += 1) {
+        if (!i && !j) continue;
+        const tile = document.createElement("div");
+        tile.className = "rc-ghost-tile";
+        tile.style.transform = `translate(${i * period.width}px, ${j * period.height}px)`;
+        for (const source of sources) {
+          const clone = source.cloneNode(true);
+          clone.querySelectorAll("iframe, video, audio, script").forEach((el) => el.remove());
+          for (const el of [clone, ...clone.querySelectorAll("*")]) {
+            el.removeAttribute("id");
+            el.removeAttribute("data-node-id");
+            el.removeAttribute("data-canvas-left");
+            el.removeAttribute("tabindex");
+          }
+          tile.append(clone);
+        }
+        ghostRoot.append(tile);
+      }
+    }
+    zoomCanvas.append(ghostRoot);
+    window.__rcWrap = period;
+  };
+  let wrapping = false;
+  const wrapPan = () => {
+    const period = window.__rcWrap;
+    if (!period || wrapping || zoomAnimationFrame || zoomViewport.classList.contains("is-panning") || !canvasLayout) return;
+    const scale = readCanvasScale();
+    const rect = zoomCanvas.getBoundingClientRect();
+    const center = viewportContentCenter();
+    const cx = (center.x - rect.left) / scale;
+    const cy = (center.y - rect.top) / scale;
+    let dx = 0;
+    let dy = 0;
+    if (cx >= period.left + period.width) dx = -period.width * scale;
+    else if (cx < period.left) dx = period.width * scale;
+    if (cy >= period.top + period.height) dy = -period.height * scale;
+    else if (cy < period.top) dy = period.height * scale;
+    if (!dx && !dy) return;
+    wrapping = true;
+    zoomViewport.scrollLeft += dx;
+    zoomViewport.scrollTop += dy;
+    wrapping = false;
+  };
+  zoomViewport.addEventListener("scroll", wrapPan, { passive: true });
+  window.addEventListener("pointerup", () => window.setTimeout(wrapPan, 30), true);
+  let ghostTimer = 0;
+  const scheduleGhosts = (delay) => {
+    window.clearTimeout(ghostTimer);
+    ghostTimer = window.setTimeout(() => { if (!matchMedia("(max-width: 700px)").matches) buildGhosts(); }, delay);
+  };
+  scheduleGhosts(1600);
+  window.addEventListener("pointerup", (event) => {
+    if (event.target instanceof Element && event.target.closest(".node")) scheduleGhosts(500);
   }, true);
 })();

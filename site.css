@@ -3061,7 +3061,7 @@ summary.heading-summary::-webkit-details-marker { display: none; }
   pointer-events: none;
 }
 .tour-caption {
-  top: 66%;
+  top: 85%;
 }
 
 .sp-card .node-content {
@@ -3070,4 +3070,18 @@ summary.heading-summary::-webkit-details-marker { display: none; }
 .rc-empty-hover,
 .rc-empty-hover * {
   cursor: move !important;
+}
+
+.rc-ghost-root,
+.rc-ghost-tile {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none !important;
+  overflow: visible;
+}
+.rc-ghost-root * {
+  pointer-events: none !important;
 }

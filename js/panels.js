@@ -492,6 +492,7 @@ export function mountPanels(canvasApi = window.__catalogueCanvas) {
   let lastDrive = 0;
 
   function syncLayout() {
+    emphasis = 0;
     const count = visibleLevels().length;
     document.body.classList.toggle("sp-panels-open", count > 1);
     document.body.classList.toggle("sp-map-closed", !mapOpen);
@@ -953,7 +954,7 @@ export function mountPanels(canvasApi = window.__catalogueCanvas) {
     const labelRoom = 22;
     const availableHeight = height - topBand - bottomBand - labelRoom * 2;
     const focusScale = Math.max(0.1, Math.min(
-      Math.max(panel.config.zoom, 2.8),
+      Math.max(panel.config.zoom, 3.4),
       (width - 8 - peek * 2) / focus.width,
       availableHeight / focus.height,
     ));
@@ -1146,7 +1147,7 @@ export function mountPanels(canvasApi = window.__catalogueCanvas) {
         card.style.transform = `translate3d(${place.left}px, ${place.top}px, 0) scale(${place.scale})`;
         card.style.opacity = String(opacity);
         card.style.zIndex = isFocus ? "2" : "1";
-        card.style.setProperty("--sp-read", isFocus ? String(Math.max(1, Math.min(1.4, panel.size.width / 700))) : "1");
+        card.style.setProperty("--sp-read", isFocus ? String(Math.max(1, Math.min(1.8, panel.size.width / 560))) : "1");
         continue;
       }
       const center = projectPoint(cardCenter(node), panel.focus, panel.config, panel.size);
@@ -1459,13 +1460,14 @@ export function mountPanels(canvasApi = window.__catalogueCanvas) {
     if (!node) return;
     const wasOpen = panel2Open && !panel3Open;
     panel2Open = true;
-    panel3Open = false;
     mapOpen = true;
-    activeLevel = 2;
-    emphasis = 0;
+    if (!panel3Open) activeLevel = 2;
     const group = graph.groupOf(node.id);
-    panel3.focusId = node.id;
-    panel3.focus = cardCenter(node);
+    if (panel3Open) animateFocus(panel3, cardCenter(node), node.id, node.groupId);
+    else {
+      panel3.focusId = node.id;
+      panel3.focus = cardCenter(node);
+    }
     if (wasOpen) animateFocus(panel2, cardCenter(node), node.id, node.groupId);
     else setFocus(panel2, cardCenter(node), node.id, node.groupId);
     ignoreScaleUntil = performance.now() + 900;
