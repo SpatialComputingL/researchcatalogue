@@ -1650,6 +1650,10 @@
         const tile = document.createElement("div");
         tile.className = "rc-ghost-tile";
         tile.style.transform = `translate(${i * period.width}px, ${j * period.height}px)`;
+        const range = (k, start, size) => (k < 0 ? [start + size * 0.95, start + size] : k > 0 ? [start, start + size * 0.05] : [start, start + size]);
+        const [x0, x1] = range(i, period.left, period.width);
+        const [y0, y1] = range(j, period.top, period.height);
+        tile.style.clipPath = `polygon(${x0}px ${y0}px, ${x1}px ${y0}px, ${x1}px ${y1}px, ${x0}px ${y1}px)`;
         for (const source of sources) {
           const clone = source.cloneNode(true);
           clone.querySelectorAll("iframe, video, audio, script").forEach((el) => el.remove());
@@ -1673,15 +1677,17 @@
     if (!period || wrapping || zoomAnimationFrame || zoomViewport.classList.contains("is-panning") || !canvasLayout) return;
     const scale = readCanvasScale();
     const rect = zoomCanvas.getBoundingClientRect();
-    const center = viewportContentCenter();
-    const cx = (center.x - rect.left) / scale;
-    const cy = (center.y - rect.top) / scale;
+    const view = zoomViewport.getBoundingClientRect();
+    const x0 = (view.left - rect.left) / scale;
+    const x1 = (view.right - rect.left) / scale;
+    const y0 = (view.top - rect.top) / scale;
+    const y1 = (view.bottom - rect.top) / scale;
     let dx = 0;
     let dy = 0;
-    if (cx >= period.left + period.width) dx = -period.width * scale;
-    else if (cx < period.left) dx = period.width * scale;
-    if (cy >= period.top + period.height) dy = -period.height * scale;
-    else if (cy < period.top) dy = period.height * scale;
+    if (x0 >= period.left + period.width * 0.95) dx = -period.width * scale;
+    else if (x1 < period.left + period.width * 0.05) dx = period.width * scale;
+    if (y0 >= period.top + period.height * 0.95) dy = -period.height * scale;
+    else if (y1 < period.top + period.height * 0.05) dy = period.height * scale;
     if (!dx && !dy) return;
     wrapping = true;
     zoomViewport.scrollLeft += dx;
