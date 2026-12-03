@@ -906,16 +906,14 @@ export function mountPanels(canvasApi = window.__catalogueCanvas) {
           const tabColor = !item.node.color || /^currentcolor$/i.test(item.node.color) ? "#d6d6da" : item.node.color;
           tab.style.setProperty("--tab-color", tabColor);
           tab.style.color = tabTextColor(tabColor);
-          // On a phone the reading ruler covers the left edge: keep left tabs clear of it
-          const leftInset = side === "left" && document.body.classList.contains("sp-mobile-panels") ? 24 : 0;
-          tab.style.left = side === "left" ? `${leftInset}px` : side === "right" ? "" : `${start}px`;
+          tab.style.left = side === "left" ? "0" : side === "right" ? "" : `${start}px`;
           tab.style.right = side === "right" ? "0" : "";
           tab.style.top = side === "top" ? "0" : vertical ? `${start}px` : "";
           tab.style.bottom = side === "bottom" ? "0" : "";
           tab.style.width = vertical ? `${thickness}px` : `${length}px`;
           tab.style.height = vertical ? `${length}px` : `${thickness}px`;
           const mid = start + length / 2;
-          const end = side === "left" ? { x: thickness + leftInset, y: mid }
+          const end = side === "left" ? { x: thickness, y: mid }
             : side === "right" ? { x: width - thickness, y: mid }
               : side === "top" ? { x: mid, y: thickness } : { x: mid, y: height - thickness };
           let stub = panel.stubs.get(item.id);
@@ -1754,6 +1752,13 @@ export function mountPanels(canvasApi = window.__catalogueCanvas) {
     if (!(event.target instanceof Element) || !event.target.closest(".reading-scale") || event.button !== 0) return;
     event.preventDefault();
     event.stopImmediatePropagation();
+    // A neighbour label under the ruler (left panel edge on a phone) wins: open it, don't move the ruler
+    const labelUnder = document.elementsFromPoint(event.clientX, event.clientY)
+      .find((element) => element.classList?.contains("sp-tab") && !element.hidden);
+    if (labelUnder) {
+      labelUnder.click();
+      return;
+    }
     const line = readingScale.querySelector(".reading-scale-line");
     const rect = line?.getBoundingClientRect();
     if (!rect || !rect.height) return;
