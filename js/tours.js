@@ -38,12 +38,12 @@ export async function initializeTours(panelApi) {
   button.className = "external-links-button tour-menu-button";
   button.setAttribute("aria-haspopup", "true");
   button.setAttribute("aria-expanded", "false");
-  button.textContent = "↓ TOURS";
+  button.textContent = "↓ GUIDE";
   const menu = document.createElement("div");
   menu.className = "external-links-panel tour-menu";
   menu.hidden = true;
   menu.setAttribute("role", "menu");
-  menu.setAttribute("aria-label", "Guided tours");
+  menu.setAttribute("aria-label", "Guides");
   control.append(button, menu);
   const searchButton = document.querySelector("#search-toolbar-button");
   if (searchButton?.parentElement) searchButton.parentElement.insertBefore(control, searchButton);
@@ -52,7 +52,7 @@ export async function initializeTours(panelApi) {
   const caption = document.createElement("section");
   caption.className = "tour-caption";
   caption.hidden = true;
-  caption.setAttribute("aria-label", "Guided tour");
+  caption.setAttribute("aria-label", "Guide");
   document.body.append(caption);
 
   let tours = [];
@@ -79,11 +79,11 @@ export async function initializeTours(panelApi) {
     const chip = document.createElement("div");
     chip.className = "tour-active-chip";
     const title = document.createElement("span");
-    title.textContent = `Tour · ${activeTour.title}`;
+    title.textContent = `Guide · ${activeTour.title}`;
     const close = document.createElement("button");
     close.type = "button";
     close.textContent = "×";
-    close.setAttribute("aria-label", "End guided tour");
+    close.setAttribute("aria-label", "End guide");
     close.addEventListener("click", endTour);
     chip.append(title, close);
     control.append(chip);
@@ -155,7 +155,7 @@ export async function initializeTours(panelApi) {
     if (loadError) {
       const message = document.createElement("p");
       message.className = "tour-load-error";
-      message.textContent = "Tours could not be loaded.";
+      message.textContent = "Guides could not be loaded.";
       const retry = document.createElement("button");
       retry.type = "button";
       retry.textContent = "Retry";

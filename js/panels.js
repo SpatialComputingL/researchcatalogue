@@ -232,6 +232,7 @@ export function mountPanels(canvasApi = window.__catalogueCanvas) {
   }
 
   let mapOpen = true;
+  let mapReturnPoint = null;
   let panel2Open = false;
   let panel3Open = false;
   let textDismissed = false;
@@ -492,11 +493,31 @@ export function mountPanels(canvasApi = window.__catalogueCanvas) {
   let layoutReady = false;
   let lastDrive = 0;
 
+  // NAVIGATION lives inside the map panel. When the map panel is closed or too narrow, float it
+  // on the page so a NAVIGATION opened from the menu stays visible over the text and node panels.
+  let minimapHome = null;
+  function placeMinimap() {
+    const minimap = document.querySelector("#minimap-panel");
+    if (!minimap) return;
+    if (!minimapHome && minimap.parentElement !== document.body) {
+      minimapHome = { parent: minimap.parentElement, next: minimap.nextSibling };
+    }
+    const float = !mapOpen || document.body.classList.contains("rc-map-narrow");
+    if (float && minimap.parentElement !== document.body) {
+      document.body.append(minimap);
+      minimap.classList.add("rc-minimap-floating");
+    } else if (!float && minimapHome && minimap.parentElement === document.body) {
+      minimapHome.parent.insertBefore(minimap, minimapHome.next && minimapHome.next.parentNode === minimapHome.parent ? minimapHome.next : null);
+      minimap.classList.remove("rc-minimap-floating");
+    }
+  }
+
   function syncLayout() {
     emphasis = 0;
     const count = visibleLevels().length;
     document.body.classList.toggle("sp-panels-open", count > 1);
     document.body.classList.toggle("sp-map-closed", !mapOpen);
+    placeMinimap();
     layout.dataset.count = String(count);
     for (const [level, info] of slots) {
       const opening = layoutReady && info.slot.hidden && isOpen(level);
@@ -667,9 +688,16 @@ export function mountPanels(canvasApi = window.__catalogueCanvas) {
 
   function openPanel(level) {
     if (level === 1) {
+      const wasClosed = !mapOpen;
       mapOpen = true;
       activeLevel = 1;
       syncLayout();
+      // A closed map panel has no size, so its scroll position is lost; once it has its width
+      // back, return to where the map was (or to the text panel's focus).
+      if (wasClosed) {
+        const target = panel2Open ? panel2.focus : mapReturnPoint;
+        window.setTimeout(() => { if (mapOpen && target) canvasApi.panToWorld?.(target.x, target.y, true); }, 420);
+      }
     } else if (level === 2) openText(panel2.focusId ? panel2.focus : nearestAtPointer());
     else openNode(graph.nodeOf(panel2.focusId) || smallestDistance(graph.nodes, panel2.focus));
   }
@@ -677,6 +705,7 @@ export function mountPanels(canvasApi = window.__catalogueCanvas) {
   function closePanel(level, manual = false) {
     if (level === 1) {
       if (!panel2Open && !panel3Open) return;
+      mapReturnPoint = canvasApi.getWorldPoint?.() || null;
       mapOpen = false;
     } else if (level === 2) {
       panel2Open = false;
@@ -697,9 +726,15 @@ export function mountPanels(canvasApi = window.__catalogueCanvas) {
       return;
     }
     {
+      // On a phone only one panel shows at a time; a hidden map has no size and loses its place.
+      const revealMap = level === 1 && activeLevel !== 1 && matchMedia("(max-width: 760px)").matches;
       activeLevel = level;
       activeProgress = level === 3 ? NODE_PROGRESS : level === 2 ? TEXT_PROGRESS : canvasApi.getProgress();
       syncLayout();
+      if (revealMap) {
+        const target = panel3Open && panel3.focusId ? panel3.focus : panel2Open ? panel2.focus : null;
+        if (target) window.setTimeout(() => { if (activeLevel === 1) canvasApi.panToWorld?.(target.x, target.y, true); }, 60);
+      }
     }
   }
 
@@ -1119,7 +1154,12 @@ export function mountPanels(canvasApi = window.__catalogueCanvas) {
     let transitionEase = 1;
     const transition = panel.transition;
     if (transition) {
-      const t = Math.min(1, (now - transition.start) / transition.duration);
+      // Advance by frame time, capped per frame: opening a note measures many cards, and a long
+      // first frame must not swallow the animation (it used to jump straight to the end).
+      const step = transition.last === undefined ? 0 : Math.min(40, Math.max(0, now - transition.last));
+      transition.last = now;
+      transition.elapsed = (transition.elapsed || 0) + step;
+      const t = Math.min(1, transition.elapsed / transition.duration);
       transitionEase = t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
       if (t >= 1) {
         for (const id of transition.leaving) {
@@ -1832,6 +1872,7 @@ export function mountPanels(canvasApi = window.__catalogueCanvas) {
   });
   new ResizeObserver(() => {
     document.body.classList.toggle("rc-map-narrow", viewport.clientWidth < 560);
+    placeMinimap();
     updateMapOverlay();
   }).observe(viewport);
 
@@ -1840,6 +1881,12 @@ export function mountPanels(canvasApi = window.__catalogueCanvas) {
   syncLayout();
   setMobileState();
   onMapScale(canvasApi.getScale());
+  // Restored with text/node panels open: the narrow map starts unscrolled and can show nothing.
+  // Once the panels have their widths, centre the map on what panels 2/3 are showing.
+  if (mapOpen && (panel2Open || panel3Open)) {
+    const target = panel3Open ? panel3.focus : panel2.focus;
+    window.setTimeout(() => { if (mapOpen && target) canvasApi.panToWorld?.(target.x, target.y, true); }, 450);
+  }
   initializeTours(panelApi);
   return panelApi;
 }

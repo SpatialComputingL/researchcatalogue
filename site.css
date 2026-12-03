@@ -2532,8 +2532,9 @@ body.sp-resizing {
 }
 
 .sp-mobile-panels .reading-scale {
-  z-index: 1250;
-  top: 84px;
+  /* Starts below the header, the map/text/node pills and the panel title row; stays under menus */
+  z-index: 950;
+  top: calc(var(--rc-toolbar-h, 70px) + 44px + 30px);
   bottom: 0;
   left: 0;
   width: 22px;
@@ -3043,15 +3044,40 @@ summary.heading-summary::-webkit-details-marker { display: none; }
   pointer-events: none !important;
 }
 
-/* Level of detail: below ~15% notes become faint empty boxes, groups keep shape and title */
+/* Level of detail: below ~15% notes become plain boxes with a hairline border; groups keep shape and title.
+   No glow, blur, outline or shadow: only a 1px screen-width border. Titles are larger and may run wider than the box. */
 body.rc-lod #canvas .node:not(.group) > * { visibility: hidden; }
 body.rc-lod #canvas .node:not(.group) > .node-content { display: none; }
-body.rc-lod #canvas .node:not([data-node-border="invisible"]) {
-  border-width: calc(2px / var(--canvas-scale, 1)) !important;
+body.canvas-overview #canvas .node:not(.group):not([data-node-border="invisible"]) {
+  border-width: calc(1px / var(--canvas-scale, 1)) !important;
   border-style: solid !important;
   outline: none !important;
+  box-shadow: none !important;
+  filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  overflow: visible !important;
 }
-body.theme-night.rc-lod #canvas .node:not(.group):not([data-node-border="invisible"]) {
+body.canvas-overview #canvas .node:not(.group)::before { display: none !important; }
+body.canvas-overview #canvas .node:not(.group):not([data-node-border="invisible"])::after {
+  inset: auto;
+  left: 50%;
+  top: 50%;
+  width: calc(var(--overview-label-width, 160px) / var(--canvas-scale, 1));
+  transform: translate(-50%, -50%);
+  overflow: visible;
+  white-space: normal;
+  overflow-wrap: normal;
+  word-break: normal;
+  text-overflow: clip;
+  padding: 0;
+  line-height: 1.1;
+  font-weight: 700;
+  text-shadow: 0 0 3px #000, 0 0 3px #000, 0 0 1px #000;
+  z-index: 5;
+}
+body:not(.theme-night).canvas-overview #canvas .node:not(.group):not([data-node-border="invisible"])::after { text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 1px #fff; }
+body.theme-night.canvas-overview #canvas .node:not(.group):not([data-node-border="invisible"]) {
   border-color: var(--node-border-color, #8a8a8a) !important;
 }
 
@@ -3064,7 +3090,7 @@ body.canvas-overview #edge-layer > path {
 body.theme-night.canvas-overview #edge-layer > path { opacity: 1; }
 
 /* A narrow map column has no room for the minimap; it would cover the panel header */
-body.rc-map-narrow .minimap { display: none !important; }
+body.rc-map-narrow .minimap:not(.rc-minimap-floating) { display: none !important; }
 
 .rc-ghost-root[hidden] { display: none !important; }
 
@@ -3079,4 +3105,13 @@ body.rc-map-narrow .minimap { display: none !important; }
 .rc-debug {
   position: fixed; z-index: 3000; right: 6px; bottom: 6px;
   padding: 2px 6px; background: #000; color: #0f0; font: 11px/1.4 monospace; pointer-events: none;
+}
+
+/* NAVIGATION floating over the text/node panels while the map panel is closed */
+#minimap-panel.rc-minimap-floating {
+  position: fixed !important;
+  top: calc(var(--rc-toolbar-h, 32px) + 30px) !important;
+  left: 12px !important;
+  right: auto !important;
+  z-index: 60 !important;
 }

@@ -687,8 +687,11 @@
       const screenWidth = Number(node.dataset.canvasWidth || 0) * scale;
       const screenHeight = Number(node.dataset.canvasHeight || 0) * scale;
       const widthFit = (screenWidth - 8) / Math.max(1, title.length * 0.56);
-      const labelSize = Math.max(11, Math.min(14, screenHeight * 0.62, widthFit));
+      // Overview titles: fixed readable size; the label box may run wider than the note (up to 2x, 110-170px)
+      const labelSize = scale <= 0.2 ? 14 : Math.max(11, Math.min(14, screenHeight * 0.62, widthFit));
+      const labelWidth = Math.max(110, Math.min(170, screenWidth * 2));
       node.style.setProperty("--overview-label-size", `${labelSize}px`);
+      node.style.setProperty("--overview-label-width", `${Math.round(labelWidth)}px`);
     }
     if (detailsChanged) for (const title of zoomCanvas.querySelectorAll(".group-title[data-group-title-node-id]")) {
       const node = zoomCanvas.querySelector(`#node-${CSS.escape(title.dataset.groupTitleNodeId)}`);
