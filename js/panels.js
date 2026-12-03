@@ -1714,20 +1714,6 @@ export function mountPanels(canvasApi = window.__catalogueCanvas) {
   }, true);
 
   const mobileQuery = matchMedia("(max-width: 760px)");
-  const contentsOverlay = document.querySelector("#contents-overlay");
-  const contentsPanel = document.querySelector("#contents-panel");
-  const contentsNavigation = document.querySelector(".contents-navigation");
-  const navigationButton = document.querySelector("#contents-toolbar-button");
-  const externalLinksButton = document.querySelector(".external-links-button");
-  const externalLinksPanel = document.querySelector(".external-links-panel");
-  const externalLinksDropdown = document.querySelector(".external-links-dropdown");
-  const syncMobileContents = () => {
-    if (!mobileQuery.matches || !contentsOverlay || !navigationButton) return;
-    navigationButton.textContent = "☰";
-    navigationButton.setAttribute("aria-label", "Open contents and links");
-    navigationButton.title = "Contents and links";
-    if (externalLinksPanel) externalLinksPanel.hidden = contentsOverlay.hidden;
-  };
   function setMobileState() {
     const mobile = mobileQuery.matches;
     document.body.classList.toggle("sp-mobile-panels", mobile);
@@ -1735,60 +1721,19 @@ export function mountPanels(canvasApi = window.__catalogueCanvas) {
     const minimapButton = document.querySelector("#minimap-toolbar-button");
     if (mobile && minimap) minimap.hidden = true;
     if (minimapButton) minimapButton.hidden = mobile;
-    if (externalLinksPanel && externalLinksDropdown && contentsNavigation) {
-      if (mobile) {
-        contentsNavigation.append(externalLinksPanel);
-        externalLinksButton.hidden = true;
-      } else {
-        externalLinksPanel.hidden = true;
-        externalLinksDropdown.append(externalLinksPanel);
-        if (externalLinksButton) externalLinksButton.hidden = false;
-        navigationButton?.setAttribute("aria-label", "Contents");
-        navigationButton?.removeAttribute("title");
-      }
-    }
     if (mobile && activeLevel === 1) selectLevel(1);
-    syncMobileContents();
     updateMapOverlay();
   }
   mobileQuery.addEventListener("change", setMobileState);
   const toolbarElement = document.querySelector(".toolbar");
   function syncToolbarOffset() {
-    if (mobileQuery.matches || !toolbarElement) {
-      layout.style.top = "";
-      return;
-    }
-    layout.style.top = `${Math.ceil(toolbarElement.getBoundingClientRect().height)}px`;
+    const height = toolbarElement ? Math.ceil(toolbarElement.getBoundingClientRect().height) : 0;
+    document.documentElement.style.setProperty("--rc-toolbar-h", `${height}px`);
+    layout.style.top = mobileQuery.matches ? "" : `${height}px`;
   }
   if (toolbarElement) new ResizeObserver(syncToolbarOffset).observe(toolbarElement);
   mobileQuery.addEventListener("change", syncToolbarOffset);
   syncToolbarOffset();
-  if (contentsOverlay) {
-    new MutationObserver(syncMobileContents).observe(contentsOverlay, {
-      attributes: true,
-      attributeFilter: ["hidden"],
-    });
-  }
-
-  let touchStart = null;
-  layout.addEventListener("touchstart", (event) => {
-    if (event.touches.length !== 1) {
-      touchStart = null;
-      return;
-    }
-    touchStart = { x: event.touches[0].clientX, y: event.touches[0].clientY };
-  }, { passive: true });
-  layout.addEventListener("touchend", (event) => {
-    if (!touchStart || !event.changedTouches.length) return;
-    const touch = event.changedTouches[0];
-    const dx = touch.clientX - touchStart.x;
-    const dy = touch.clientY - touchStart.y;
-    touchStart = null;
-    if (!mobileQuery.matches || Math.abs(dx) < 64 || Math.abs(dx) < Math.abs(dy)) return;
-    const next = Math.max(1, Math.min(3, activeLevel + (dx < 0 ? 1 : -1)));
-    selectLevel(next);
-  }, { passive: true });
-
   function routeToUrlState(id, stop, tour) {
     routeState = id
       ? { ...(routeState || {}), id, stop, tour, progress: routeState?.progress || 0 }

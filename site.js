@@ -1,4 +1,17 @@
 (() => {
+  // First visit: always start at the map, ignoring any saved view or panel state in the URL.
+  try {
+    if (!localStorage.getItem("rc-visited")) {
+      localStorage.setItem("rc-visited", "1");
+      const url = new URL(location.href);
+      const keys = ["canvasViews", "canvasView", "panels", "p2", "p3", "tour", "stop", "navigation"];
+      if (keys.some((key) => url.searchParams.has(key))) {
+        keys.forEach((key) => url.searchParams.delete(key));
+        location.replace(url.href);
+        return;
+      }
+    }
+  } catch { /* storage unavailable */ }
   const modelNode = document.querySelector("#node-ca93d4f84581e0a4");
   const modelContent = modelNode?.querySelector(".node-content");
   const modelLink = modelContent?.querySelector('a[href*="lab-3d-viewer.html"]');
@@ -101,7 +114,7 @@
     window.clearTimeout(toolbarHideTimer);
     toolbarHideTimer = window.setTimeout(() => {
       const menuOpen = document.querySelector("#minimap-toolbar-button.is-active, .toolbar [aria-expanded='true']");
-      if (menuOpen) return hideToolbar();
+      if (menuOpen || matchMedia("(max-width: 760px)").matches) return;
       if (document.querySelector("#canvas-shell:not([hidden])")) toolbar?.classList.add("is-hidden");
     }, 10000);
   };
@@ -1397,7 +1410,7 @@
   window.addEventListener("load", () => window.setTimeout(applyInitialState, 250), { once: true });
 
   const startCenter = (bounds) => {
-    if (!mainMapNode) return { x: bounds.left + bounds.width / 2, y: bounds.top + bounds.height / 2 };
+    if (!mainMapNode || matchMedia("(max-width: 760px)").matches) return { x: bounds.left + bounds.width / 2, y: bounds.top + bounds.height / 2 };
     return {
       x: Number(mainMapNode.dataset.canvasLeft) + Number(mainMapNode.dataset.canvasWidth) / 2,
       y: Number(mainMapNode.dataset.canvasTop) + Number(mainMapNode.dataset.canvasHeight) / 2,

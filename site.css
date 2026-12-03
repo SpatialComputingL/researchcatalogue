@@ -2582,7 +2582,7 @@ body.sp-resizing {
 }
 
 .sp-mobile-panels .sp-panel-layout {
-  inset: 84px 0 0;
+  inset: calc(var(--rc-toolbar-h, 70px) + 44px) 0 0;
 }
 
 .sp-mobile-panels .sp-panel-slot {
@@ -2599,13 +2599,14 @@ body.sp-resizing {
 .sp-mobile-panels .sp-panel-tabs {
   position: fixed;
   z-index: 1050;
-  top: 48px;
+  top: var(--rc-toolbar-h, 70px);
   right: 0;
   left: 0;
   display: grid;
-  height: 36px;
+  height: 44px;
   grid-template-columns: repeat(3, 1fr);
-  border-bottom: 1px solid currentColor;
+  gap: 8px;
+  padding: 7px 10px;
   background: #fff;
   color: #000;
 }
@@ -2617,22 +2618,18 @@ body.sp-resizing {
 
 .sp-panel-tabs button {
   min-width: 44px;
-  min-height: 36px;
-  border: 0;
-  border-right: 1px solid currentColor;
+  min-height: 30px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
   background: transparent;
   color: currentColor;
   font: 12px Arial, Helvetica, sans-serif;
   text-transform: uppercase;
 }
 
-.sp-panel-tabs button:last-child {
-  border-right: 0;
-}
-
 .sp-panel-tabs button.is-active {
-  text-decoration: underline;
-  text-underline-offset: 4px;
+  border-width: 2px;
+  font-weight: 700;
 }
 
 .sp-panel-tabs button[aria-disabled="true"] {
@@ -2655,65 +2652,13 @@ body.sp-resizing {
   flex-basis: 28px;
 }
 
-.sp-mobile-panels .toolbar {
-  height: 48px !important;
-  min-height: 48px !important;
-  flex-wrap: nowrap !important;
-  gap: 0 !important;
-  overflow: visible;
-  border-bottom: 1px solid currentColor;
-}
-
-.sp-mobile-panels .publication-title {
-  order: -10;
-  display: flex;
-  min-width: 0;
-  height: 48px !important;
-  flex: 1 1 auto;
-  align-items: center;
-  padding: 0 4px 0 8px !important;
-  font-size: 12px;
-}
-
-.sp-mobile-panels .publication-title-metadata {
-  display: none;
-}
-
-.sp-mobile-panels .toolbar .tour-control {
-  order: 2;
-}
-
-.sp-mobile-panels .toolbar .navigation-dropdown {
-  order: 3;
-  height: 48px;
-  padding: 0 !important;
-}
-
-.sp-mobile-panels .toolbar #contents-toolbar-button,
-.sp-mobile-panels .toolbar #search-toolbar-button,
-.sp-mobile-panels .toolbar .tour-menu-button,
-.sp-mobile-panels .toolbar .tour-active-chip button {
-  display: inline-flex;
-  min-width: 44px;
-  min-height: 44px;
-  align-items: center;
-  justify-content: center;
-  padding: 0 6px !important;
-  font-size: 12px !important;
-}
-
-.sp-mobile-panels .toolbar #minimap-toolbar-button,
-.sp-mobile-panels .toolbar .external-links-dropdown,
-.sp-mobile-panels .toolbar .zoom-out-button,
-.sp-mobile-panels .toolbar .zoom-in-button,
-.sp-mobile-panels .toolbar .reset-zoom-button,
-.sp-mobile-panels .toolbar > .toolbar-menu {
+.sp-mobile-panels .toolbar #minimap-toolbar-button {
   display: none !important;
 }
 
 .sp-mobile-panels .tour-menu {
   position: fixed;
-  top: 48px;
+  top: var(--rc-toolbar-h, 70px);
   right: 4px;
   left: auto;
   width: min(390px, calc(100vw - 8px));
@@ -2723,9 +2668,9 @@ body.sp-resizing {
 .sp-mobile-panels .contents-overlay {
   position: fixed !important;
   z-index: 1450;
-  inset: 48px 0 auto 0 !important;
+  inset: var(--rc-toolbar-h, 70px) 0 auto 0 !important;
   width: 100vw;
-  max-height: calc(100dvh - 48px) !important;
+  max-height: calc(100dvh - var(--rc-toolbar-h, 70px)) !important;
   margin: 0 !important;
   border-right: 0 !important;
   border-left: 0 !important;
@@ -3092,7 +3037,7 @@ summary.heading-summary::-webkit-details-marker { display: none; }
 
 /* Level of detail: below ~15% notes become faint empty boxes, groups keep shape and title */
 body.rc-lod #canvas .node:not(.group) > * { visibility: hidden; }
-body.rc-lod #canvas .node:not(.group) { opacity: 0.45; }
+body.rc-lod #canvas .node:not(.group) { opacity: 0.85; outline: 28px solid color-mix(in srgb, currentColor 45%, transparent); outline-offset: -14px; }
 body.rc-lod #canvas svg { opacity: 0.5; }
 
 /* A narrow map column has no room for the minimap; it would cover the panel header */
