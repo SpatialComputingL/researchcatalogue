@@ -3089,3 +3089,8 @@ summary.heading-summary::-webkit-details-marker { display: none; }
 .rc-ghost-root * {
   pointer-events: none !important;
 }
+
+/* Level of detail: below ~15% notes become faint empty boxes, groups keep shape and title */
+body.rc-lod #canvas .node:not(.group) > * { visibility: hidden; }
+body.rc-lod #canvas .node:not(.group) { opacity: 0.45; }
+body.rc-lod #canvas svg { opacity: 0.5; }

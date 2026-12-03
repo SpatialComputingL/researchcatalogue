@@ -25,7 +25,16 @@
     };
     startButton.addEventListener("click", startPreview);
     modelContent.replaceChildren(openLink, startButton);
-    startPreview();
+    // The live WebGL frame only runs when the map is zoomed in enough to see it.
+    window.setInterval(() => {
+      const scale = window.__catalogueCanvas?.getScale?.();
+      if (!scale) return;
+      const frame = modelContent.querySelector(".model-preview-frame");
+      const box = modelNode.getBoundingClientRect();
+      const visible = box.right > 0 && box.bottom > 0 && box.left < innerWidth && box.top < innerHeight;
+      if (scale >= 0.15 && visible && !frame) startPreview();
+      else if (scale < 0.12 && frame) frame.replaceWith(startButton);
+    }, 400);
     modelNode.classList.add("model-preview-node", "overview-orbit-node");
   }
 
@@ -703,6 +712,8 @@
     if (document.body.classList.contains("canvas-overview") !== overview) {
       document.body.classList.toggle("canvas-overview", overview);
     }
+    const lod = scale < 0.15;
+    if (document.body.classList.contains("rc-lod") !== lod) document.body.classList.toggle("rc-lod", lod);
   };
   setRenderedScale(targetScale);
   new MutationObserver(() => {
@@ -1639,6 +1650,19 @@
     };
   };
   let ghostRoot = null;
+  const ghostShell = (source) => {
+    const isSvg = source.tagName.toLowerCase() === "svg";
+    const isGroup = source.classList.contains("group") || source.classList.contains("group-title");
+    const clone = source.cloneNode(isSvg || isGroup);
+    if (!isSvg && !isGroup) clone.textContent = (source.textContent || "").trim().slice(0, 28);
+    for (const el of [clone, ...clone.querySelectorAll("*")]) {
+      el.removeAttribute("id");
+      el.removeAttribute("data-node-id");
+      el.removeAttribute("data-canvas-left");
+      el.removeAttribute("tabindex");
+    }
+    return clone;
+  };
   const buildGhosts = () => {
     ghostRoot?.remove();
     const period = wrapPeriod();
@@ -1647,30 +1671,23 @@
     ghostRoot.className = "rc-ghost-root";
     ghostRoot.setAttribute("aria-hidden", "true");
     ghostRoot.inert = true;
-    for (let i = -1; i <= 1; i += 1) {
-      for (let j = -1; j <= 1; j += 1) {
-        if (!i && !j) continue;
-        const tile = document.createElement("div");
-        tile.className = "rc-ghost-tile";
-        tile.style.transform = `translate(${i * period.width}px, ${j * period.height}px)`;
-        const bb = period.bounds;
-        const range = (k, start, size) => (k < 0 ? [start + size * 0.95, start + size] : k > 0 ? [start, start + size * 0.05] : [start, start + size]);
-        const [x0, x1] = range(i, bb.left, bb.width);
-        const [y0, y1] = range(j, bb.top, bb.height);
-        tile.style.clipPath = `polygon(${x0}px ${y0}px, ${x1}px ${y0}px, ${x1}px ${y1}px, ${x0}px ${y1}px)`;
-        for (const source of sources) {
-          const clone = source.cloneNode(true);
-          clone.querySelectorAll("iframe, video, audio, script").forEach((el) => el.remove());
-          for (const el of [clone, ...clone.querySelectorAll("*")]) {
-            el.removeAttribute("id");
-            el.removeAttribute("data-node-id");
-            el.removeAttribute("data-canvas-left");
-            el.removeAttribute("tabindex");
-          }
-          tile.append(clone);
+    const bb = period.bounds;
+    for (const i of [-1, 1]) {
+      const tile = document.createElement("div");
+      tile.className = "rc-ghost-tile";
+      tile.style.transform = `translate(${i * period.width}px, 0)`;
+      const x0 = i < 0 ? bb.left + bb.width * 0.95 : bb.left;
+      const x1 = i < 0 ? bb.left + bb.width : bb.left + bb.width * 0.05;
+      tile.style.clipPath = `polygon(${x0}px ${bb.top}px, ${x1}px ${bb.top}px, ${x1}px ${bb.top + bb.height}px, ${x0}px ${bb.top + bb.height}px)`;
+      for (const source of sources) {
+        if (source.tagName.toLowerCase() !== "svg") {
+          const l = parseFloat(source.style.left);
+          const w = parseFloat(source.style.width) || 0;
+          if (Number.isNaN(l) || l > x1 || l + w < x0) continue;
         }
-        ghostRoot.append(tile);
+        tile.append(ghostShell(source));
       }
+      ghostRoot.append(tile);
     }
     zoomCanvas.append(ghostRoot);
     window.__rcWrap = period;
@@ -1691,8 +1708,6 @@
     const bb = period.bounds;
     if (x0 >= bb.left + bb.width * 0.95) dx = -period.width * scale;
     else if (x1 < bb.left + bb.width * 0.05) dx = period.width * scale;
-    if (y0 >= bb.top + bb.height * 0.95) dy = -period.height * scale;
-    else if (y1 < bb.top + bb.height * 0.05) dy = period.height * scale;
     if (!dx && !dy) return;
     wrapping = true;
     zoomViewport.scrollLeft += dx;
