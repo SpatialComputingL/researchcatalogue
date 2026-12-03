@@ -1147,7 +1147,7 @@ export function mountPanels(canvasApi = window.__catalogueCanvas) {
         card.style.transform = `translate3d(${place.left}px, ${place.top}px, 0) scale(${place.scale})`;
         card.style.opacity = String(opacity);
         card.style.zIndex = isFocus ? "2" : "1";
-        card.style.setProperty("--sp-read", isFocus ? String(Math.max(1, Math.min(1.8, panel.size.width / 560))) : "1");
+        card.style.setProperty("--sp-read", isFocus ? String(Math.max(0.9, Math.min(1.62, panel.size.width / 620))) : "1");
         continue;
       }
       const center = projectPoint(cardCenter(node), panel.focus, panel.config, panel.size);
