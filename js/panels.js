@@ -328,7 +328,7 @@ export function mountPanels(canvasApi = window.__catalogueCanvas) {
   }
 
   function updateMapPeek(progress = canvasApi.progress(canvasApi.getScale())) {
-    const strength = autoOpen || panel2Open ? 0 : Math.max(0, Math.min(1, (progress - 0.3) / 0.25));
+    const strength = 0;
     peek.style.opacity = String(strength * 0.92);
     if (!strength) {
       peekId = null;
@@ -359,13 +359,13 @@ export function mountPanels(canvasApi = window.__catalogueCanvas) {
         toggle.setAttribute("aria-pressed", String(autoOpen));
       }
       if (!isOpen(level)) continue;
-      if (open.length > 1) {
-        addActionButton(info.actions, "×", `Close ${PANEL_NAMES[level]} panel`, () => closePanel(level, true));
-      }
       if (level === open[open.length - 1]) {
         for (const target of [1, 2, 3].filter((l) => !isOpen(l))) {
           addActionButton(info.actions, `+ ${PANEL_NAMES[target]}`, `Open ${PANEL_NAMES[target]} panel`, () => openPanel(target));
         }
+      }
+      if (open.length > 1) {
+        addActionButton(info.actions, "×", `Close ${PANEL_NAMES[level]} panel`, () => closePanel(level, true));
       }
     }
   }
