@@ -688,8 +688,9 @@
       const screenHeight = Number(node.dataset.canvasHeight || 0) * scale;
       const widthFit = (screenWidth - 8) / Math.max(1, title.length * 0.56);
       // Overview titles: fixed readable size; the label box may run wider than the note (up to 2x, 110-170px)
-      const labelSize = scale <= 0.2 ? 14 : Math.max(11, Math.min(14, screenHeight * 0.62, widthFit));
-      const labelWidth = Math.max(110, Math.min(170, screenWidth * 2));
+      const phone = window.innerWidth <= 760;
+      const labelSize = scale <= 0.2 ? (phone ? 11 : 14) : Math.max(11, Math.min(14, screenHeight * 0.62, widthFit));
+      const labelWidth = phone ? Math.max(64, Math.min(110, screenWidth * 1.6)) : Math.max(110, Math.min(170, screenWidth * 2));
       node.style.setProperty("--overview-label-size", `${labelSize}px`);
       node.style.setProperty("--overview-label-width", `${Math.round(labelWidth)}px`);
     }

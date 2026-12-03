@@ -3116,3 +3116,30 @@ body.rc-map-narrow .minimap:not(.rc-minimap-floating) { display: none !important
   right: auto !important;
   z-index: 60 !important;
 }
+
+/* Phone: map / text / node as tabs hanging from under the menu bar (no top edge, small radius
+   on the lower corners). The active tab is filled. Replaces the earlier pills. */
+.sp-mobile-panels .sp-panel-tabs {
+  gap: 6px;
+  padding: 0 10px 10px;
+  align-items: start;
+}
+.sp-mobile-panels .sp-panel-tabs button {
+  height: 30px;
+  min-height: 30px;
+  border: 1px solid currentColor;
+  border-top: 0;
+  border-radius: 0 0 4px 4px;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+}
+.sp-mobile-panels .sp-panel-tabs button.is-active {
+  border-width: 0 1px 1px;
+  background: #000;
+  color: #fff;
+  font-weight: 700;
+}
+.theme-night.sp-mobile-panels .sp-panel-tabs button.is-active {
+  background: #fff;
+  color: #000;
+}
