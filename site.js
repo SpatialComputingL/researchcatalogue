@@ -841,13 +841,33 @@
 
     const viewportCenter = viewportContentCenter();
     const centerAtOverviewLimit = factor < 1 && nextScale <= limits.minScale + 0.0001;
-    const pointX = centerAtOverviewLimit ? viewportCenter.x : anchor?.x ?? viewportCenter.x;
-    const pointY = centerAtOverviewLimit ? viewportCenter.y : anchor?.y ?? viewportCenter.y;
-    const bounds = centerAtOverviewLimit ? boundsForVisibleNodes() : null;
-    const anchorWorld = bounds
-      ? { x: bounds.left + bounds.width / 2, y: bounds.top + bounds.height / 2 }
-      : { x: (pointX - rect.left) / visualScale, y: (pointY - rect.top) / visualScale };
-    setScaleAtWorldPoint(nextScale, anchorWorld, { x: pointX, y: pointY }, immediate);
+    const pointX = anchor?.x ?? viewportCenter.x;
+    const pointY = anchor?.y ?? viewportCenter.y;
+    const pointerWorld = { x: (pointX - rect.left) / visualScale, y: (pointY - rect.top) / visualScale };
+    // Zooming out drifts gradually towards the whole map: over the last ~2.5x of zoom above the
+    // overview limit, the zoom anchor blends from the pointer to the map's centre, so the full map
+    // ends centred without a jump at the end.
+    let blend = 0;
+    if (factor < 1) {
+      const span = Math.log(2.5);
+      blend = Math.max(0, Math.min(1, 1 - Math.log(nextScale / limits.minScale) / span));
+      blend = blend * blend * (3 - 2 * blend);
+    }
+    let anchorWorld = pointerWorld;
+    let screenPoint = { x: pointX, y: pointY };
+    if (blend > 0) {
+      const bounds = boundsForVisibleNodes();
+      const mapCentre = { x: bounds.left + bounds.width / 2, y: bounds.top + bounds.height / 2 };
+      anchorWorld = {
+        x: pointerWorld.x + (mapCentre.x - pointerWorld.x) * blend,
+        y: pointerWorld.y + (mapCentre.y - pointerWorld.y) * blend,
+      };
+      screenPoint = {
+        x: pointX + (viewportCenter.x - pointX) * blend,
+        y: pointY + (viewportCenter.y - pointY) * blend,
+      };
+    }
+    setScaleAtWorldPoint(nextScale, anchorWorld, screenPoint, immediate);
     if (centerAtOverviewLimit) {
       if (immediate) {
         window.requestAnimationFrame(() => {

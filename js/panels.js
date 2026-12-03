@@ -887,7 +887,13 @@ export function mountPanels(canvasApi = window.__catalogueCanvas) {
             tab.className = "sp-tab";
             tab.addEventListener("click", () => {
               const target = graph.nodeOf(tab.dataset.nodeId);
-              if (target) goToNode(target);
+              if (!target) return;
+              // A neighbour tab in the text panel moves the text panel only; it does not jump to node.
+              if (panel.level === 2) {
+                animateFocus(panel2, cardCenter(target), target.id, target.groupId);
+                activeLevel = 2;
+                syncLayout();
+              } else goToNode(target);
             });
             panel.tabLayer.append(tab);
             panel.tabs.set(item.id, tab);
