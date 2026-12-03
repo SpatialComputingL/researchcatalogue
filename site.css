@@ -2532,10 +2532,10 @@ body.sp-resizing {
 }
 
 .sp-mobile-panels .reading-scale {
-  /* Starts below the header, the map/text/node pills and the panel title row. Lives inside the
+  /* Starts below the menu bar and the map/text/node row. Lives inside the
      panel layout on a phone: above cards (z 1-2), under the neighbour labels (z 4) and menus. */
   z-index: 3;
-  top: calc(var(--rc-toolbar-h, 70px) + 44px + 30px);
+  top: calc(var(--rc-toolbar-h, 70px) + var(--rc-tabs-h, 28px));
   bottom: 0;
   left: 0;
   width: 22px;
@@ -2584,7 +2584,7 @@ body.sp-resizing {
 }
 
 .sp-mobile-panels .sp-panel-layout {
-  inset: calc(var(--rc-toolbar-h, 70px) + 44px) 0 0;
+  inset: calc(var(--rc-toolbar-h, 70px) + var(--rc-tabs-h, 28px)) 0 0;
 }
 
 .sp-mobile-panels .sp-panel-slot {
@@ -2605,7 +2605,7 @@ body.sp-resizing {
   right: 0;
   left: 0;
   display: grid;
-  height: 44px;
+  height: var(--rc-tabs-h, 28px);
   grid-template-columns: repeat(3, 1fr);
   gap: 8px;
   padding: 7px 10px;
@@ -2660,7 +2660,7 @@ body.sp-resizing {
 
 .sp-mobile-panels .tour-menu {
   position: fixed;
-  top: calc(var(--rc-toolbar-h, 70px) + 44px);
+  top: calc(var(--rc-toolbar-h, 70px) + var(--rc-tabs-h, 28px));
   right: 4px;
   left: auto;
   width: min(390px, calc(100vw - 8px));
@@ -2670,9 +2670,9 @@ body.sp-resizing {
 .sp-mobile-panels .contents-overlay {
   position: fixed !important;
   z-index: 1450;
-  inset: calc(var(--rc-toolbar-h, 70px) + 44px) 0 auto 0 !important;
+  inset: calc(var(--rc-toolbar-h, 70px) + var(--rc-tabs-h, 28px)) 0 auto 0 !important;
   width: 100vw;
-  max-height: calc(100dvh - var(--rc-toolbar-h, 70px) - 44px) !important;
+  max-height: calc(100dvh - var(--rc-toolbar-h, 70px) - var(--rc-tabs-h, 28px)) !important;
   margin: 0 !important;
   border: 1px solid #000 !important;
 }
@@ -3117,29 +3117,54 @@ body.rc-map-narrow .minimap:not(.rc-minimap-floating) { display: none !important
   z-index: 60 !important;
 }
 
-/* Phone: map / text / node as tabs hanging from under the menu bar (no top edge, small radius
-   on the lower corners). The active tab is filled. Replaces the earlier pills. */
+/* Phone: map / text / node as one thin row under the menu bar, in the style of the desktop panel
+   headers: a bottom edge, three parts divided by hairlines, each showing its panel number and
+   title (map · 4%, text · Lab Tools, node · …). The active part is bold; the panel's own header
+   row and its close buttons are hidden on a phone. */
+.sp-mobile-panels { --rc-tabs-h: 28px; }
 .sp-mobile-panels .sp-panel-tabs {
-  gap: 6px;
-  padding: 0 10px 10px;
-  align-items: start;
+  gap: 0;
+  padding: 0;
+  align-items: stretch;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  box-shadow: none;
+  border-bottom: 1px solid currentColor;
 }
 .sp-mobile-panels .sp-panel-tabs button {
-  height: 30px;
-  min-height: 30px;
-  border: 1px solid currentColor;
-  border-top: 0;
-  border-radius: 0 0 4px 4px;
-  font-size: 11px;
-  letter-spacing: 0.06em;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  height: auto;
+  min-height: 0;
+  margin: 0;
+  padding: 0 6px;
+  border: 0;
+  border-left: 1px solid currentColor;
+  border-radius: 0;
+  background: transparent;
+  opacity: 0.55;
+  font: 12px/1 Arial, Helvetica, sans-serif;
+  letter-spacing: 0;
+  text-transform: none;
+  text-align: left;
+}
+.sp-mobile-panels .sp-panel-tabs button:first-child { border-left: 0; }
+.sp-mobile-panels .sp-panel-tabs button .sp-tab-number { flex: 0 0 auto; }
+.sp-mobile-panels .sp-panel-tabs button .sp-tab-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .sp-mobile-panels .sp-panel-tabs button.is-active {
-  border-width: 0 1px 1px;
-  background: #000;
-  color: #fff;
+  opacity: 1;
   font-weight: 700;
 }
-.theme-night.sp-mobile-panels .sp-panel-tabs button.is-active {
-  background: #fff;
-  color: #000;
+.sp-mobile-panels .sp-panel-slot > .sp-panel-header { display: none; }
+
+/* Phone: the menu bar's box ends after its last item, like on desktop; to its right the top of
+   the map / text / node row stays open */
+body.sp-mobile-panels .toolbar {
+  right: auto !important;
+  max-width: 100% !important;
 }

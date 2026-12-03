@@ -207,7 +207,13 @@ export function mountPanels(canvasApi = window.__catalogueCanvas) {
     const tab = document.createElement("button");
     tab.type = "button";
     tab.dataset.level = String(level);
-    tab.textContent = label;
+    const tabNumber = document.createElement("span");
+    tabNumber.className = "sp-tab-number";
+    tabNumber.textContent = String(level);
+    const tabLabel = document.createElement("span");
+    tabLabel.className = "sp-tab-label";
+    tabLabel.textContent = label;
+    tab.append(tabNumber, tabLabel);
     tab.setAttribute("aria-label", `Show ${label} panel`);
     tab.addEventListener("click", () => selectLevel(level));
     tabRow.append(tab);
@@ -301,6 +307,9 @@ export function mountPanels(canvasApi = window.__catalogueCanvas) {
       text = `${level === 2 ? "text" : "node"} · ${title}`;
     }
     info.label.textContent = text;
+    // The phone's map / text / node row shows the same title as the panel header
+    const tabLabel = tabs.get(level)?.querySelector(".sp-tab-label");
+    if (tabLabel) tabLabel.textContent = isOpen(level) ? text : PANEL_NAMES[level];
   }
 
   function addActionButton(parent, text, label, onClick) {
@@ -1935,7 +1944,29 @@ export function mountPanels(canvasApi = window.__catalogueCanvas) {
   }
   mobileQuery.addEventListener("change", setMobileState);
   const toolbarElement = document.querySelector(".toolbar");
+  // Phone: the menu bar's box ends after its widest row (title or menu items), like on desktop,
+  // so the top of the map / text / node row stays open to its right.
+  function fitToolbarWidth() {
+    if (!toolbarElement) return;
+    if (!mobileQuery.matches) {
+      if (toolbarElement.style.width) toolbarElement.style.width = "";
+      return;
+    }
+    const left = toolbarElement.getBoundingClientRect().left;
+    let right = 0;
+    for (const child of toolbarElement.children) {
+      if (child.classList.contains("publication-title")) {
+        for (const part of child.children) right = Math.max(right, part.getBoundingClientRect().right - left);
+        continue;
+      }
+      const rect = child.getBoundingClientRect();
+      if (rect.width && rect.height) right = Math.max(right, rect.right - left);
+    }
+    const width = `${Math.min(window.innerWidth, Math.ceil(right + 10))}px`;
+    if (right > 0 && toolbarElement.style.width !== width) toolbarElement.style.width = width;
+  }
   function syncToolbarOffset() {
+    fitToolbarWidth();
     const height = toolbarElement ? Math.ceil(toolbarElement.getBoundingClientRect().height) : 0;
     document.documentElement.style.setProperty("--rc-toolbar-h", `${height}px`);
     layout.style.top = mobileQuery.matches ? "" : `${height}px`;
