@@ -1,4 +1,17 @@
 (() => {
+  // First visit: always start at the map, ignoring any saved view or panel state in the URL.
+  try {
+    if (!localStorage.getItem("rc-visited")) {
+      localStorage.setItem("rc-visited", "1");
+      const url = new URL(location.href);
+      const keys = ["canvasViews", "canvasView", "panels", "p2", "p3", "tour", "stop", "navigation"];
+      if (keys.some((key) => url.searchParams.has(key))) {
+        keys.forEach((key) => url.searchParams.delete(key));
+        location.replace(url.href);
+        return;
+      }
+    }
+  } catch { /* storage unavailable */ }
   const modelNode = document.querySelector("#node-ca93d4f84581e0a4");
   const modelContent = modelNode?.querySelector(".node-content");
   const modelLink = modelContent?.querySelector('a[href*="lab-3d-viewer.html"]');
@@ -25,7 +38,16 @@
     };
     startButton.addEventListener("click", startPreview);
     modelContent.replaceChildren(openLink, startButton);
-    startPreview();
+    // The live WebGL frame only runs when the map is zoomed in enough to see it.
+    window.setInterval(() => {
+      const scale = window.__catalogueCanvas?.getScale?.();
+      if (!scale) return;
+      const frame = modelContent.querySelector(".model-preview-frame");
+      const box = modelNode.getBoundingClientRect();
+      const visible = box.right > 0 && box.bottom > 0 && box.left < innerWidth && box.top < innerHeight;
+      if (scale >= 0.15 && visible && !frame) startPreview();
+      else if (scale < 0.12 && frame) frame.replaceWith(startButton);
+    }, 400);
     modelNode.classList.add("model-preview-node", "overview-orbit-node");
   }
 
@@ -91,6 +113,8 @@
   const hideToolbar = () => {
     window.clearTimeout(toolbarHideTimer);
     toolbarHideTimer = window.setTimeout(() => {
+      const menuOpen = document.querySelector("#minimap-toolbar-button.is-active, .toolbar [aria-expanded='true']");
+      if (menuOpen || matchMedia("(max-width: 760px)").matches) return;
       if (document.querySelector("#canvas-shell:not([hidden])")) toolbar?.classList.add("is-hidden");
     }, 10000);
   };
@@ -114,7 +138,10 @@
   navigationButton.textContent = "↓ CONTENT";
   const minimapButton = document.querySelector("#minimap-toolbar-button");
   const minimapPanel = document.querySelector("#minimap-panel");
-  if (minimapButton) minimapButton.textContent = "↓ NAVIGATION";
+  if (minimapButton) {
+    minimapButton.textContent = "↓ NAVIGATION";
+    minimapButton.addEventListener("click", () => { showToolbar(); hideToolbar(); }, true);
+  }
   const externalLinksDropdown = document.createElement("div");
   externalLinksDropdown.className = "external-links-dropdown";
   const externalLinksButton = document.createElement("button");
@@ -519,6 +546,11 @@
   let focusedNode = null;
   let readingLimits = zoomLimits();
   let readingLimitsTimer = 0;
+  let maxProgressCap = null;
+  const capScale = () => {
+    if (maxProgressCap === null) return Infinity;
+    return 0.14;
+  };
   const readingProgress = (scale) => {
     const { minScale, maxScale } = readingLimits;
     if (maxScale <= minScale) return 0;
@@ -542,8 +574,15 @@
     readingLimitsTimer = window.setTimeout(refreshReadingLimits, 200);
   };
   refreshReadingLimits();
+  let canvasLayout = null;
+  let baseScale = targetScale;
+  let renderedTranslation = { x: 0, y: 0 };
   const heightFitScale = (bounds = boundsForVisibleNodes()) =>
-    Math.min(1, Math.max(100, zoomViewport.clientHeight - 64) / bounds.height);
+    Math.min(
+      1,
+      Math.max(100, zoomViewport.clientHeight - 64) / bounds.height,
+      Math.max(100, zoomViewport.clientWidth - 48) / Math.max(1, bounds.width),
+    );
   let fitToViewport = true;
   zoomCanvas.style.transform = `scale(${targetScale})`;
   zoomCanvas.querySelectorAll(".node[data-node-id]").forEach((node) => {
@@ -569,25 +608,52 @@
   };
   const updateCanvasExtent = (scale = targetScale) => {
     const content = viewportContentSize();
-    const scaledWidth = zoomCanvas.offsetWidth * scale;
-    const scaledHeight = zoomCanvas.offsetHeight * scale;
+    const bounds = boundsForVisibleNodes();
+    const canvasWidth = zoomCanvas.offsetWidth;
+    const canvasHeight = zoomCanvas.offsetHeight;
     const gutterX = content.width;
     const gutterY = content.height;
-    const bounds = boundsForVisibleNodes();
-    canvasExtent.style.width = `${Math.max(scaledWidth, content.width) + gutterX * 2}px`;
-    canvasExtent.style.height = `${Math.max(scaledHeight, content.height) + gutterY * 2}px`;
-    zoomCanvas.style.left = `${gutterX + (scaledWidth < content.width
-      ? content.width / 2 - (bounds.left + bounds.width / 2) * scale
-      : 0)}px`;
-    zoomCanvas.style.top = `${gutterY + (scaledHeight < content.height
-      ? content.height / 2 - (bounds.top + bounds.height / 2) * scale
-      : 0)}px`;
+    const maxCanvasScale = 4;
+    canvasExtent.style.width = `${Math.max(canvasWidth * maxCanvasScale, content.width) + gutterX * 2}px`;
+    canvasExtent.style.height = `${Math.max(canvasHeight * maxCanvasScale, content.height) + gutterY * 2}px`;
+    zoomCanvas.style.left = `${gutterX}px`;
+    zoomCanvas.style.top = `${gutterY}px`;
+    const viewportStyle = getComputedStyle(zoomViewport);
+    const viewportRect = zoomViewport.getBoundingClientRect();
+    canvasLayout = {
+      content,
+      boundsCenter: { x: bounds.left + bounds.width / 2, y: bounds.top + bounds.height / 2 },
+      canvasWidth,
+      canvasHeight,
+      gutterX,
+      gutterY,
+      viewportOrigin: {
+        x: viewportRect.left + zoomViewport.clientLeft + parseFloat(viewportStyle.paddingLeft),
+        y: viewportRect.top + zoomViewport.clientTop + parseFloat(viewportStyle.paddingTop),
+      },
+      maxScrollLeft: 0,
+      maxScrollTop: 0,
+    };
+    canvasLayout.maxScrollLeft = Math.max(0, zoomViewport.scrollWidth - zoomViewport.clientWidth);
+    canvasLayout.maxScrollTop = Math.max(0, zoomViewport.scrollHeight - zoomViewport.clientHeight);
+    const translation = canvasTranslation(scale);
+    renderedTranslation = translation;
+    zoomCanvas.style.transform = `translate3d(${translation.x}px, ${translation.y}px, 0) scale(${scale})`;
+  };
+  const canvasTranslation = (scale) => {
+    if (!canvasLayout) return { x: 0, y: 0 };
+    const { content, canvasWidth, canvasHeight, boundsCenter } = canvasLayout;
+    return {
+      x: canvasWidth * scale < content.width ? content.width / 2 - boundsCenter.x * scale : 0,
+      y: canvasHeight * scale < content.height ? content.height / 2 - boundsCenter.y * scale : 0,
+    };
   };
   updateCanvasExtent();
   const refreshMinimap = () => {
     zoomViewport.dispatchEvent(new Event("scroll"));
   };
   let zoomAnimationFrame = 0;
+  let panAnimationFrame = 0;
   const cancelZoomAnimation = () => {
     if (!zoomAnimationFrame) return;
     cancelAnimationFrame(zoomAnimationFrame);
@@ -602,7 +668,6 @@
     zoomLevelIndicator.value = zoomPercentage;
     zoomLevelIndicator.textContent = zoomPercentage;
     zoomLevelIndicator.setAttribute("aria-label", `Current zoom level ${zoomPercentage}`);
-    zoomCanvas.style.transform = `scale(${scale})`;
     zoomCanvas.style.setProperty("--canvas-scale", String(scale));
     const lineFactor = 1 - 0.5 * Math.max(0, Math.min(1, (0.5 - scale) / 0.3));
     zoomCanvas.style.setProperty("--line-factor", lineFactor.toFixed(2));
@@ -619,18 +684,21 @@
     if (detailsChanged) zoomCanvas.style.setProperty("--canvas-title-size", `${12 + 6 * Math.min(scale, 1)}px`);
     if (detailsChanged) for (const node of zoomCanvas.querySelectorAll(".node[data-overview-title]")) {
       const title = node.getAttribute("data-overview-title") || "";
-      const screenWidth = node.offsetWidth * scale;
-      const screenHeight = node.offsetHeight * scale;
+      const screenWidth = Number(node.dataset.canvasWidth || 0) * scale;
+      const screenHeight = Number(node.dataset.canvasHeight || 0) * scale;
       const widthFit = (screenWidth - 8) / Math.max(1, title.length * 0.56);
-      const labelSize = Math.max(5, Math.min(13, screenHeight * 0.62, widthFit));
+      // Overview titles: fixed readable size; the label box may run wider than the note (up to 2x, 110-170px)
+      const labelSize = scale <= 0.2 ? 14 : Math.max(11, Math.min(14, screenHeight * 0.62, widthFit));
+      const labelWidth = Math.max(110, Math.min(170, screenWidth * 2));
       node.style.setProperty("--overview-label-size", `${labelSize}px`);
+      node.style.setProperty("--overview-label-width", `${Math.round(labelWidth)}px`);
     }
     if (detailsChanged) for (const title of zoomCanvas.querySelectorAll(".group-title[data-group-title-node-id]")) {
       const node = zoomCanvas.querySelector(`#node-${CSS.escape(title.dataset.groupTitleNodeId)}`);
       const text = title.querySelector(".group-title-text")?.textContent?.trim() || "";
       const availableWidth = Number(node?.dataset.canvasWidth || 0) * scale;
       const widthFit = availableWidth / Math.max(1, text.length * 0.58);
-      const titleSize = Math.max(9, Math.min(12 + 6 * Math.min(scale, 1), widthFit));
+      const titleSize = Math.max(scale < 0.2 ? 15 : 9, Math.min(12 + 6 * Math.min(scale, 1), widthFit));
       title.style.setProperty("--group-title-size", `${titleSize}px`);
     }
     const edgeLabelScale = Math.min(3.75, 1.25 / Math.sqrt(Math.max(scale, 0.01)));
@@ -666,9 +734,23 @@
     if (document.body.classList.contains("canvas-overview") !== overview) {
       document.body.classList.toggle("canvas-overview", overview);
     }
-    updateCanvasExtent(scale);
+    const lod = scale < 0.15;
+    if (document.body.classList.contains("rc-lod") !== lod) document.body.classList.toggle("rc-lod", lod);
   };
   setRenderedScale(targetScale);
+  new MutationObserver(() => {
+    if (zoomAnimationFrame) return;
+    const scale = readCanvasScale();
+    if (Math.abs(scale - targetScale) < 0.0001) return;
+    targetScale = scale;
+    baseScale = scale;
+    updateCanvasExtent(scale);
+    setRenderedScale(scale);
+    window.__catalogueCanvas?.onScale?.(scale);
+  }).observe(zoomCanvas, {
+    attributes: true,
+    attributeFilter: ["style"],
+  });
   new MutationObserver(() => setRenderedScale(targetScale)).observe(document.body, {
     attributes: true,
     attributeFilter: ["class"],
@@ -688,33 +770,57 @@
     document.body.classList.toggle("groups-flipped");
   }, true);
 
-  const setScaleAtWorldPoint = (nextScale, worldPoint, anchor, immediate = false) => {
+  const setScaleAtWorldPoint = (requestedScale, worldPoint, anchor, immediate = false) => {
+    const nextScale = Math.max(Math.min(requestedScale, capScale()), Math.min(requestedScale, readingLimits.minScale));
     cancelZoomAnimation();
-    const previousTargetScale = targetScale;
+    if (!canvasLayout) updateCanvasExtent(targetScale);
+    const previousTargetScale = readCanvasScale();
+    const startTranslation = { ...renderedTranslation };
+    const startScrollLeft = zoomViewport.scrollLeft;
+    const startScrollTop = zoomViewport.scrollTop;
+    const startPoint = {
+      x: canvasLayout.viewportOrigin.x + canvasLayout.gutterX + startTranslation.x
+        - startScrollLeft + worldPoint.x * previousTargetScale,
+      y: canvasLayout.viewportOrigin.y + canvasLayout.gutterY + startTranslation.y
+        - startScrollTop + worldPoint.y * previousTargetScale,
+    };
+    const anchorDelta = { x: anchor.x - startPoint.x, y: anchor.y - startPoint.y };
     const startTime = performance.now();
     const duration = immediate || matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 120;
-    let appliedScale = previousTargetScale;
+    originalZoomBy(nextScale / baseScale);
+    baseScale = nextScale;
     const renderFrame = (time) => {
       const progress = duration === 0 ? 1 : Math.min(1, (time - startTime) / duration);
       const easedProgress = 1 - (1 - progress) ** 3;
       const scale = previousTargetScale + (nextScale - previousTargetScale) * easedProgress;
-      originalZoomBy(scale / appliedScale);
-      appliedScale = scale;
       setRenderedScale(scale);
-      const canvasRect = zoomCanvas.getBoundingClientRect();
-      zoomViewport.scrollLeft = Math.max(0, Math.min(
-        zoomViewport.scrollWidth - zoomViewport.clientWidth,
-        zoomViewport.scrollLeft + canvasRect.left + worldPoint.x * scale - anchor.x,
-      ));
-      zoomViewport.scrollTop = Math.max(0, Math.min(
-        zoomViewport.scrollHeight - zoomViewport.clientHeight,
-        zoomViewport.scrollTop + canvasRect.top + worldPoint.y * scale - anchor.y,
-      ));
-      refreshMinimap();
+      const translation = {
+        x: startTranslation.x + worldPoint.x * (previousTargetScale - scale)
+          + anchorDelta.x * easedProgress,
+        y: startTranslation.y + worldPoint.y * (previousTargetScale - scale)
+          + anchorDelta.y * easedProgress,
+      };
+      renderedTranslation = translation;
+      zoomCanvas.style.transform = `translate3d(${translation.x}px, ${translation.y}px, 0) scale(${scale})`;
+      window.__catalogueCanvas?.onScale?.(scale);
       if (progress < 1) {
         zoomAnimationFrame = requestAnimationFrame(renderFrame);
       } else {
+        const finalTranslation = canvasTranslation(nextScale);
+        zoomViewport.scrollLeft = Math.max(0, Math.min(
+          canvasLayout.maxScrollLeft,
+          canvasLayout.viewportOrigin.x + canvasLayout.gutterX + finalTranslation.x
+            + worldPoint.x * nextScale - anchor.x,
+        ));
+        zoomViewport.scrollTop = Math.max(0, Math.min(
+          canvasLayout.maxScrollTop,
+          canvasLayout.viewportOrigin.y + canvasLayout.gutterY + finalTranslation.y
+            + worldPoint.y * nextScale - anchor.y,
+        ));
+        renderedTranslation = finalTranslation;
+        zoomCanvas.style.transform = `translate3d(${finalTranslation.x}px, ${finalTranslation.y}px, 0) scale(${nextScale})`;
         zoomAnimationFrame = 0;
+        refreshMinimap();
       }
     };
     if (duration === 0) renderFrame(startTime);
@@ -728,18 +834,40 @@
     const visualScale = Math.hypot(matrix.a, matrix.b);
     targetScale = readTargetScale();
     const limits = zoomLimits();
-    const nextScale = Math.max(limits.minScale, Math.min(limits.maxScale, targetScale * factor));
+    const upper = Math.min(limits.maxScale, capScale());
+    if (factor > 1 && targetScale >= upper - 0.0001) return;
+    const nextScale = Math.max(limits.minScale, Math.min(upper, targetScale * factor));
     if (Math.abs(nextScale - targetScale) < 0.0001) return;
 
     const viewportCenter = viewportContentCenter();
     const centerAtOverviewLimit = factor < 1 && nextScale <= limits.minScale + 0.0001;
-    const pointX = centerAtOverviewLimit ? viewportCenter.x : anchor?.x ?? viewportCenter.x;
-    const pointY = centerAtOverviewLimit ? viewportCenter.y : anchor?.y ?? viewportCenter.y;
-    const bounds = centerAtOverviewLimit ? boundsForVisibleNodes() : null;
-    const anchorWorld = bounds
-      ? { x: bounds.left + bounds.width / 2, y: bounds.top + bounds.height / 2 }
-      : { x: (pointX - rect.left) / visualScale, y: (pointY - rect.top) / visualScale };
-    setScaleAtWorldPoint(nextScale, anchorWorld, { x: pointX, y: pointY }, immediate);
+    const pointX = anchor?.x ?? viewportCenter.x;
+    const pointY = anchor?.y ?? viewportCenter.y;
+    const pointerWorld = { x: (pointX - rect.left) / visualScale, y: (pointY - rect.top) / visualScale };
+    // Zooming out drifts gradually towards the whole map: over the last ~2.5x of zoom above the
+    // overview limit, the zoom anchor blends from the pointer to the map's centre, so the full map
+    // ends centred without a jump at the end.
+    let blend = 0;
+    if (factor < 1) {
+      const span = Math.log(2.5);
+      blend = Math.max(0, Math.min(1, 1 - Math.log(nextScale / limits.minScale) / span));
+      blend = blend * blend * (3 - 2 * blend);
+    }
+    let anchorWorld = pointerWorld;
+    let screenPoint = { x: pointX, y: pointY };
+    if (blend > 0) {
+      const bounds = boundsForVisibleNodes();
+      const mapCentre = { x: bounds.left + bounds.width / 2, y: bounds.top + bounds.height / 2 };
+      anchorWorld = {
+        x: pointerWorld.x + (mapCentre.x - pointerWorld.x) * blend,
+        y: pointerWorld.y + (mapCentre.y - pointerWorld.y) * blend,
+      };
+      screenPoint = {
+        x: pointX + (viewportCenter.x - pointX) * blend,
+        y: pointY + (viewportCenter.y - pointY) * blend,
+      };
+    }
+    setScaleAtWorldPoint(nextScale, anchorWorld, screenPoint, immediate);
     if (centerAtOverviewLimit) {
       if (immediate) {
         window.requestAnimationFrame(() => {
@@ -755,15 +883,20 @@
   const scaleLine = readingScale.querySelector(".reading-scale-line");
   const zoomToReadingProgress = (progress) => {
     const amount = Math.max(0, Math.min(1, progress));
-    const nextScale = readingLimits.minScale * (readingLimits.maxScale / readingLimits.minScale) ** amount;
+    const nextScale = Math.min(
+      capScale(),
+      readingLimits.minScale * (readingLimits.maxScale / readingLimits.minScale) ** amount,
+    );
     const rect = zoomCanvas.getBoundingClientRect();
     const visualScale = readCanvasScale();
     const center = viewportContentCenter();
     fitToViewport = false;
+    const anchor = amount > 0.001 ? window.__zoomAnchor?.(center.x, center.y) || center : center;
     setScaleAtWorldPoint(nextScale, {
-      x: (center.x - rect.left) / visualScale,
-      y: (center.y - rect.top) / visualScale,
-    }, center, true);
+      x: (anchor.x - rect.left) / visualScale,
+      y: (anchor.y - rect.top) / visualScale,
+    }, anchor, true);
+    if (amount <= 0.001) window.requestAnimationFrame(() => centerMapInViewport());
   };
   let readingDrag = null;
   readingScale.addEventListener("pointerdown", (event) => {
@@ -1033,6 +1166,12 @@
     if (!(event.target instanceof Element)) return;
     if (Date.now() <= (window.__canvasSuppressClickUntil || 0)) return;
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const link = event.target.closest("a[href]");
+    if (link?.closest(".sp-card") && window.__cataloguePanels?.handleCardLink?.(link)) {
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
     if (document.body.classList.contains("canvas-overview")) {
       const overviewNode = event.target.closest(".node[data-node-id]");
       if (overviewNode) {
@@ -1042,7 +1181,6 @@
         return;
       }
     }
-    const link = event.target.closest("a[href]");
     if (!link) return;
     const node = nodeForLink(link);
     if (!node) return;
@@ -1058,6 +1196,41 @@
   window.addEventListener("keydown", (e) => { if (e.key === "Control") heldKeys.ctrl = true; });
   window.addEventListener("keyup", (e) => { if (e.key === "Control") heldKeys.ctrl = false; });
   window.addEventListener("blur", () => { heldKeys.ctrl = false; });
+  const anchorLock = { el: null, time: 0 };
+  const clampToViewport = (viewportRect, cx, cy) => ({
+    x: Math.max(viewportRect.left + 20, Math.min(viewportRect.right - 20, cx)),
+    y: Math.max(viewportRect.top + 20, Math.min(viewportRect.bottom - 20, cy)),
+  });
+  const zoomAnchorOnObject = (x, y) => {
+    const viewportRect = zoomViewport.getBoundingClientRect();
+    const now = performance.now();
+    if (anchorLock.el?.isConnected && now - anchorLock.time < 450) {
+      anchorLock.time = now;
+      const rect = anchorLock.el.getBoundingClientRect();
+      return clampToViewport(viewportRect, rect.left + rect.width / 2, rect.top + rect.height / 2);
+    }
+    anchorLock.el = null;
+    let best = null;
+    for (const node of zoomCanvas.querySelectorAll(".node[data-node-id]:not(.group)")) {
+      if (node.offsetParent === null && getComputedStyle(node).display === "none") continue;
+      const rect = node.getBoundingClientRect();
+      if (rect.width < 2 || rect.height < 2) continue;
+      const dx = Math.max(rect.left - x, 0, x - rect.right);
+      const dy = Math.max(rect.top - y, 0, y - rect.bottom);
+      const distance = Math.hypot(dx, dy);
+      if (distance === 0) return { x, y };
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      const inView = cx > viewportRect.left && cx < viewportRect.right && cy > viewportRect.top && cy < viewportRect.bottom;
+      const score = distance + (inView ? 0 : 1e5);
+      if (!best || score < best.score) best = { score, x: cx, y: cy, inView, node };
+    }
+    if (!best) return { x, y };
+    anchorLock.el = best.node;
+    anchorLock.time = now;
+    return clampToViewport(viewportRect, best.x, best.y);
+  };
+  window.__zoomAnchor = zoomAnchorOnObject;
   zoomViewport.addEventListener("wheel", (event) => {
     const unit = event.deltaMode === WheelEvent.DOM_DELTA_LINE
       ? 16
@@ -1068,7 +1241,7 @@
       event.preventDefault();
       const keyHeld = event.metaKey || heldKeys.ctrl;
       const zoomDelta = keyHeld ? Math.max(-60, Math.min(60, deltaY)) * 0.012 : deltaY * 0.037;
-      window.zoomBy(Math.exp(-zoomDelta), { x: event.clientX, y: event.clientY }, true);
+      window.zoomBy(Math.exp(-zoomDelta), zoomDelta < 0 ? zoomAnchorOnObject(event.clientX, event.clientY) : { x: event.clientX, y: event.clientY }, true);
       return;
     }
     const now = performance.now();
@@ -1108,6 +1281,11 @@
       );
       return;
     }
+    if (Math.abs(deltaY) >= Math.abs(deltaX)) {
+      const step = Math.max(-80, Math.min(80, deltaY)) * 0.004;
+      window.zoomBy(Math.exp(-step), step < 0 ? zoomAnchorOnObject(event.clientX, event.clientY) : { x: event.clientX, y: event.clientY }, true);
+      return;
+    }
     zoomViewport.scrollLeft = Math.max(
       0,
       Math.min(zoomViewport.scrollWidth - zoomViewport.clientWidth, zoomViewport.scrollLeft + deltaX),
@@ -1117,6 +1295,36 @@
       Math.min(zoomViewport.scrollHeight - zoomViewport.clientHeight, zoomViewport.scrollTop + deltaY),
     );
   }, { passive: false, capture: true });
+
+  let clampingPan = false;
+  const clampPanToContent = () => {
+    if (clampingPan || zoomAnimationFrame || !canvasLayout || window.__rcWrap) return;
+    const bounds = boundsForVisibleNodes();
+    const scale = readCanvasScale();
+    const canvasRect = zoomCanvas.getBoundingClientRect();
+    const viewportRect = zoomViewport.getBoundingClientRect();
+    const width = zoomViewport.clientWidth;
+    const height = zoomViewport.clientHeight;
+    if (width < 40 || height < 40) return;
+    const left = canvasRect.left + bounds.left * scale - viewportRect.left - zoomViewport.clientLeft;
+    const top = canvasRect.top + bounds.top * scale - viewportRect.top - zoomViewport.clientTop;
+    const contentWidth = bounds.width * scale;
+    const contentHeight = bounds.height * scale;
+    const needX = Math.min(width * 0.5, contentWidth);
+    const needY = Math.min(height * 0.5, contentHeight);
+    let dx = 0;
+    let dy = 0;
+    if (left > width - needX) dx = left - (width - needX);
+    else if (left + contentWidth < needX) dx = left + contentWidth - needX;
+    if (top > height - needY) dy = top - (height - needY);
+    else if (top + contentHeight < needY) dy = top + contentHeight - needY;
+    if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
+    clampingPan = true;
+    zoomViewport.scrollLeft += dx;
+    zoomViewport.scrollTop += dy;
+    clampingPan = false;
+  };
+  zoomViewport.addEventListener("scroll", clampPanToContent, { passive: true });
 
   let activeDragZoom = null;
   let suppressDragZoomClick = false;
@@ -1208,20 +1416,25 @@
   const applyInitialState = () => {
     updateFades();
     if (userInteracted) return;
-    frameCanvas(true);
+    const sharedViewParams = new URLSearchParams(window.location.search);
+    const hasSharedCanvasView = ["canvasViews", "panels"]
+      .some((key) => sharedViewParams.has(key));
+    if (!hasSharedCanvasView) frameCanvas(true);
     window.closeContents?.();
     window.closeSearch?.();
     if (!externalLinksPanel.hidden) {
       externalLinksPanel.hidden = true;
       syncExternalLinksState();
     }
-    if (minimapPanel?.hidden) window.toggleMinimap?.();
+    if (window.matchMedia("(max-width: 760px)").matches) {
+      if (minimapPanel) minimapPanel.hidden = true;
+    } else if (minimapPanel?.hidden) window.toggleMinimap?.();
   };
   requestAnimationFrame(() => requestAnimationFrame(applyInitialState));
   window.addEventListener("load", () => window.setTimeout(applyInitialState, 250), { once: true });
 
   const startCenter = (bounds) => {
-    if (!mainMapNode) return { x: bounds.left + bounds.width / 2, y: bounds.top + bounds.height / 2 };
+    if (!mainMapNode || matchMedia("(max-width: 760px)").matches) return { x: bounds.left + bounds.width / 2, y: bounds.top + bounds.height / 2 };
     return {
       x: Number(mainMapNode.dataset.canvasLeft) + Number(mainMapNode.dataset.canvasWidth) / 2,
       y: Number(mainMapNode.dataset.canvasTop) + Number(mainMapNode.dataset.canvasHeight) / 2,
@@ -1231,6 +1444,7 @@
     fitToViewport = true;
     focusedNodeScale = 0;
     focusedNode = null;
+    updateCanvasExtent(targetScale);
     const bounds = boundsForVisibleNodes();
     const scale = Math.max(zoomLimits().minScale, heightFitScale(bounds));
     const anchor = viewportContentCenter();
@@ -1262,12 +1476,14 @@
     const viewportRect = zoomViewport.getBoundingClientRect();
     const nextWidth = viewportRect.width;
     const nextHeight = viewportRect.height;
+    if (nextWidth < 40 || nextHeight < 40) return;
     const clientWidth = zoomViewport.clientWidth;
     const widthRatio = nextWidth / Math.max(1, previousViewportWidth);
     const heightRatio = nextHeight / Math.max(1, previousViewportHeight);
     previousViewportWidth = nextWidth;
     previousViewportHeight = nextHeight;
     if (widthRatio === 1 && heightRatio === 1) return;
+    updateCanvasExtent(targetScale);
     if (focusedNode) {
       const bounds = {
         left: Number(focusedNode.dataset.canvasLeft),
@@ -1290,6 +1506,7 @@
       return;
     }
     const limits = zoomLimits();
+    if (maxProgressCap !== null) return;
     if (fitToViewport) {
       const bounds = boundsForVisibleNodes();
       const fitScale = Math.max(limits.minScale, Math.min(limits.maxScale, heightFitScale(bounds)));
@@ -1301,11 +1518,322 @@
       );
       return;
     }
-    const resizeFactor = Math.min(widthRatio, heightRatio);
+    // With auto panels open the map keeps its zoom when its column narrows.
+    const resizeFactor = maxProgressCap !== null ? 1 : Math.min(widthRatio, heightRatio);
     window.zoomBy(resizeFactor, {
       x: viewportRect.left + zoomViewport.clientLeft + clientWidth / 2,
       y: viewportRect.top + zoomViewport.clientTop + zoomViewport.clientHeight / 2,
     }, true, true);
   });
   resizeObserver.observe(zoomViewport);
+  window.canvasGroupChannels = groupChannels;
+  window.__catalogueCanvas = {
+    canvas: zoomCanvas,
+    viewport: zoomViewport,
+    readingScale,
+    getCanvasRect(scale = targetScale) {
+      if (!canvasLayout) return zoomCanvas.getBoundingClientRect();
+      return {
+        left: canvasLayout.viewportOrigin.x + canvasLayout.gutterX + renderedTranslation.x - zoomViewport.scrollLeft,
+        top: canvasLayout.viewportOrigin.y + canvasLayout.gutterY + renderedTranslation.y - zoomViewport.scrollTop,
+        width: canvasLayout.canvasWidth * scale,
+        height: canvasLayout.canvasHeight * scale,
+      };
+    },
+    getScale: () => targetScale,
+    getProgress: () => readingProgress(targetScale),
+    progress: readingProgress,
+    getWorldPoint(clientX, clientY) {
+      const rect = zoomCanvas.getBoundingClientRect();
+      const scale = readCanvasScale();
+      const center = viewportContentCenter();
+      return {
+        x: ((clientX ?? center.x) - rect.left) / scale,
+        y: ((clientY ?? center.y) - rect.top) / scale,
+      };
+    },
+    panToWorld(worldX, worldY, instant = false) {
+      const rect = zoomCanvas.getBoundingClientRect();
+      const scale = readCanvasScale();
+      const center = viewportContentCenter();
+      const dx = rect.left + worldX * scale - center.x;
+      const dy = rect.top + worldY * scale - center.y;
+      if (panAnimationFrame) cancelAnimationFrame(panAnimationFrame);
+      panAnimationFrame = 0;
+      const distance = Math.hypot(dx, dy);
+      if (instant || distance < 2 || matchMedia("(prefers-reduced-motion: reduce)").matches && distance < 2) {
+        zoomViewport.scrollLeft += dx;
+        zoomViewport.scrollTop += dy;
+        return;
+      }
+      const startLeft = zoomViewport.scrollLeft;
+      const startTop = zoomViewport.scrollTop;
+      const duration = Math.min(700, 260 + distance * 0.35);
+      const start = performance.now();
+      const cancel = () => {
+        if (panAnimationFrame) cancelAnimationFrame(panAnimationFrame);
+        panAnimationFrame = 0;
+      };
+      zoomViewport.addEventListener("pointerdown", cancel, { once: true, capture: true });
+      zoomViewport.addEventListener("wheel", cancel, { once: true, capture: true, passive: true });
+      const step = (time) => {
+        const t = Math.min(1, (time - start) / duration);
+        const eased = 1 - (1 - t) ** 3;
+        zoomViewport.scrollLeft = startLeft + dx * eased;
+        zoomViewport.scrollTop = startTop + dy * eased;
+        panAnimationFrame = t < 1 ? requestAnimationFrame(step) : 0;
+      };
+      panAnimationFrame = requestAnimationFrame(step);
+    },
+    zoomToNode,
+    nodeForLink,
+    zoomToProgress: zoomToReadingProgress,
+    setMaxProgress(value) {
+      maxProgressCap = value;
+      if (value !== null && targetScale > capScale() + 0.0005) {
+        const center = viewportContentCenter();
+        window.zoomBy(capScale() / targetScale, center, false, true);
+      }
+    },
+    frameCanvas: () => frameCanvas(),
+  };
+  import("./js/panels.js")
+    .then(({ mountPanels }) => mountPanels(window.__catalogueCanvas))
+    .catch((error) => console.error("Could not initialize the guided reading panels.", error));
+
+  // Folding is disabled: branches and heading sections stay open.
+  document.addEventListener("click", (event) => {
+    if (!(event.target instanceof Element)) return;
+    if (event.target.closest(".branch-control, .advanced-group-control")) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      return;
+    }
+    const summary = event.target.closest("summary.heading-summary");
+    if (summary && !event.target.closest("a, button")) event.preventDefault();
+  }, true);
+  const openAllSections = () => {
+    for (const details of document.querySelectorAll("details.heading-section:not([open])")) details.open = true;
+  };
+  openAllSections();
+  window.__catalogueOpenSections = openAllSections;
+
+  // Empty space inside a note's text blocks drags the note, as the note background does.
+  const textBlocks = ".node-content p, .node-content li, .node-content h1, .node-content h2, .node-content h3, .node-content h4, .node-content h5, .node-content h6, .node-content blockquote, .node-content summary";
+  window.addEventListener("pointerdown", (event) => {
+    if (event.__emptyDrag || event.button !== 0 || event.pointerType === "touch" || event.altKey || event.shiftKey || event.metaKey || event.ctrlKey) return;
+    const target = event.target instanceof Element ? event.target : null;
+    if (!target || !zoomCanvas.contains(target) || target.closest("a, button, input, select, textarea, iframe, audio, video, pre, code, table")) return;
+    const block = target.closest(textBlocks);
+    const node = target.closest(".node[data-node-id]");
+    if (!block || !node || node.classList.contains("group")) return;
+    const range = document.createRange();
+    range.selectNodeContents(block);
+    const overText = [...range.getClientRects()].some((rect) => (
+      event.clientX >= rect.left - 2 && event.clientX <= rect.right + 2
+      && event.clientY >= rect.top - 2 && event.clientY <= rect.bottom + 2
+    ));
+    if (overText) return;
+    event.stopImmediatePropagation();
+    const forwarded = new PointerEvent("pointerdown", {
+      bubbles: true, cancelable: true, composed: true, view: window,
+      clientX: event.clientX, clientY: event.clientY, screenX: event.screenX, screenY: event.screenY,
+      button: 0, buttons: event.buttons, pointerId: event.pointerId, pointerType: event.pointerType, isPrimary: event.isPrimary,
+    });
+    forwarded.__emptyDrag = true;
+    node.dispatchEvent(forwarded);
+  }, true);
+
+  let hoverNode = null;
+  let hoverFrame = 0;
+  window.addEventListener("pointermove", (event) => {
+    if (event.buttons || hoverFrame) return;
+    const { clientX, clientY } = event;
+    const target = event.target instanceof Element ? event.target : null;
+    hoverFrame = requestAnimationFrame(() => {
+      hoverFrame = 0;
+      let next = null;
+      const block = target && zoomCanvas.contains(target) && !target.closest("a, button, input, select, textarea, iframe, audio, video, pre, code, table")
+        ? target.closest(textBlocks) : null;
+      const node = block && target.closest(".node[data-node-id]");
+      if (node && !node.classList.contains("group")) {
+        const range = document.createRange();
+        range.selectNodeContents(block);
+        const overText = [...range.getClientRects()].some((rect) => (
+          clientX >= rect.left - 2 && clientX <= rect.right + 2 && clientY >= rect.top - 2 && clientY <= rect.bottom + 2
+        ));
+        if (!overText) next = node;
+      }
+      if (next !== hoverNode) {
+        hoverNode?.classList.remove("rc-empty-hover");
+        next?.classList.add("rc-empty-hover");
+        hoverNode = next;
+      }
+    });
+  }, { passive: true });
+
+  // Below the exporter's own 2.5% floor its drag maths lags the real scale; rescale
+  // pointer travel so a dragged note stays under the pointer.
+  let noteDragStart = null;
+  window.addEventListener("pointerdown", (event) => {
+    noteDragStart = null;
+    if (event.__emptyDrag || event.button !== 0 || !(event.target instanceof Element)) return;
+    if (zoomCanvas.contains(event.target) && event.target.closest(".node[data-node-id]")) {
+      noteDragStart = { id: event.pointerId, x: event.clientX, y: event.clientY };
+    }
+  }, true);
+  const rescaleNoteDrag = (event) => {
+    if (!noteDragStart || event.__rescaled || event.pointerId !== noteDragStart.id) return;
+    const scale = readCanvasScale();
+    if (!(scale > 0 && scale < 0.025)) return;
+    const k = 0.025 / scale;
+    event.stopImmediatePropagation();
+    const forwarded = new PointerEvent(event.type, {
+      bubbles: true, cancelable: true, composed: true, view: window,
+      clientX: noteDragStart.x + (event.clientX - noteDragStart.x) * k,
+      clientY: noteDragStart.y + (event.clientY - noteDragStart.y) * k,
+      button: event.button, buttons: event.buttons, pointerId: event.pointerId,
+      pointerType: event.pointerType, isPrimary: event.isPrimary,
+    });
+    forwarded.__rescaled = true;
+    (event.target || document).dispatchEvent(forwarded);
+  };
+  window.addEventListener("pointermove", rescaleNoteDrag, true);
+  window.addEventListener("pointerup", (event) => {
+    rescaleNoteDrag(event);
+    noteDragStart = null;
+  }, true);
+
+  // Infinite map: ghost copies of the canvas sit one period away on every side and the
+  // scroll position jumps by a whole period, so content leaving one edge returns on the other.
+  const wrapPeriod = () => {
+    const bounds = boundsForVisibleNodes();
+    const scale = readCanvasScale() || 0.1;
+    const gapX = Math.max(400, (zoomViewport.clientWidth / scale) * 0.95);
+    const gapY = Math.max(400, (zoomViewport.clientHeight / scale) * 0.95);
+    return {
+      bounds, gapX, gapY,
+      left: bounds.left - gapX / 2,
+      top: bounds.top - gapY / 2,
+      width: bounds.width + gapX,
+      height: bounds.height + gapY,
+    };
+  };
+  let ghostRoot = null;
+  const ghostShell = (source) => {
+    const isSvg = source.tagName.toLowerCase() === "svg";
+    const isGroup = source.classList.contains("group") || source.classList.contains("group-title");
+    const clone = source.cloneNode(isSvg || isGroup);
+    if (!isSvg && !isGroup) clone.textContent = (source.textContent || "").trim().slice(0, 28);
+    for (const el of [clone, ...clone.querySelectorAll("*")]) {
+      el.removeAttribute("id");
+      el.removeAttribute("data-node-id");
+      el.removeAttribute("data-canvas-left");
+      el.removeAttribute("tabindex");
+    }
+    return clone;
+  };
+  const buildGhosts = () => {
+    ghostRoot?.remove();
+    const period = wrapPeriod();
+    const sources = [...zoomCanvas.children].filter((child) => !child.classList.contains("rc-ghost-root"));
+    ghostRoot = document.createElement("div");
+    ghostRoot.className = "rc-ghost-root";
+    ghostRoot.setAttribute("aria-hidden", "true");
+    ghostRoot.inert = true;
+    const bb = period.bounds;
+    for (const i of [-1, 1]) {
+      const tile = document.createElement("div");
+      tile.className = "rc-ghost-tile";
+      tile.style.transform = `translate(${i * period.width}px, 0)`;
+      const x0 = i < 0 ? bb.left + bb.width * 0.95 : bb.left;
+      const x1 = i < 0 ? bb.left + bb.width : bb.left + bb.width * 0.05;
+      tile.style.clipPath = `polygon(${x0}px ${bb.top}px, ${x1}px ${bb.top}px, ${x1}px ${bb.top + bb.height}px, ${x0}px ${bb.top + bb.height}px)`;
+      for (const source of sources) {
+        if (source.tagName.toLowerCase() !== "svg") {
+          const l = parseFloat(source.style.left);
+          const w = parseFloat(source.style.width) || 0;
+          if (Number.isNaN(l) || l > x1 || l + w < x0) continue;
+        }
+        tile.append(ghostShell(source));
+      }
+      ghostRoot.append(tile);
+    }
+    zoomCanvas.append(ghostRoot);
+    window.__rcWrap = period;
+  };
+  let wrapping = false;
+  const wrapPan = () => {
+    const period = window.__rcWrap;
+    if (!period || wrapping || ghostRoot?.hidden || zoomAnimationFrame || panAnimationFrame || zoomViewport.classList.contains("is-panning") || !canvasLayout) return;
+    const scale = readCanvasScale();
+    const rect = zoomCanvas.getBoundingClientRect();
+    const view = zoomViewport.getBoundingClientRect();
+    const x0 = (view.left - rect.left) / scale;
+    const x1 = (view.right - rect.left) / scale;
+    const y0 = (view.top - rect.top) / scale;
+    const y1 = (view.bottom - rect.top) / scale;
+    let dx = 0;
+    let dy = 0;
+    const bb = period.bounds;
+    if (x0 >= bb.left + bb.width * 0.95) dx = -period.width * scale;
+    else if (x1 < bb.left + bb.width * 0.05) dx = period.width * scale;
+    if (!dx && !dy) return;
+    wrapping = true;
+    zoomViewport.scrollLeft += dx;
+    zoomViewport.scrollTop += dy;
+    wrapping = false;
+  };
+  zoomViewport.addEventListener("scroll", wrapPan, { passive: true });
+  window.addEventListener("pointerup", () => window.setTimeout(wrapPan, 30), true);
+  let ghostTimer = 0;
+  const scheduleGhosts = (delay) => {
+    window.clearTimeout(ghostTimer);
+    ghostTimer = window.setTimeout(() => { if (!matchMedia("(max-width: 700px)").matches) buildGhosts(); }, delay);
+  };
+  scheduleGhosts(1600);
+  window.setInterval(() => {
+    const period = window.__rcWrap;
+    if (!period || zoomAnimationFrame || panAnimationFrame || zoomViewport.classList.contains("is-panning")) return;
+    if (ghostRoot) ghostRoot.hidden = readCanvasScale() < 0.04;
+    const want = Math.max(400, (zoomViewport.clientWidth / (readCanvasScale() || 0.1)) * 0.95);
+    if (Math.abs(want - period.gapX) / period.gapX > 0.15) scheduleGhosts(0);
+  }, 700);
+  window.addEventListener("pointerup", (event) => {
+    if (event.target instanceof Element && event.target.closest(".node")) scheduleGhosts(500);
+  }, true);
+
+  // Keyboard: Esc closes the top panel, +/- zoom the map.
+  window.addEventListener("keydown", (event) => {
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    if (event.target instanceof Element && event.target.closest("input, textarea, select, [contenteditable='true'], .reading-scale")) return;
+    const api = window.__cataloguePanels;
+    if (event.key === "Escape" && api) {
+      const state = api.getPanelState();
+      const level = state.panel3Open ? 3 : state.panel2Open ? 2 : 0;
+      if (level) { event.preventDefault(); api.closePanel(level, true); }
+    } else if (event.key === "+" || event.key === "=" || event.key === "-") {
+      event.preventDefault();
+      window.zoomBy(event.key === "-" ? 1 / 1.25 : 1.25, viewportContentCenter(), false, true);
+    }
+  });
+
+  // ?debug shows fps and DOM size.
+  if (new URLSearchParams(location.search).has("debug")) {
+    const box = document.createElement("div");
+    box.className = "rc-debug";
+    document.body.append(box);
+    let frames = 0;
+    let last = performance.now();
+    const tick = (now) => {
+      frames += 1;
+      if (now - last >= 1000) {
+        box.textContent = `${frames} fps · ${document.getElementsByTagName("*").length} DOM · ${Math.round(readCanvasScale() * 1000) / 10}%`;
+        frames = 0;
+        last = now;
+      }
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }
 })();
