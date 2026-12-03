@@ -319,6 +319,10 @@ export function mountPanels(canvasApi = window.__catalogueCanvas) {
   const PANEL_NAMES = { 1: "map", 2: "text", 3: "node" };
 
   let autoOpen = localStorage.getItem("rc-auto-open") !== "off";
+  // On a phone the map/text/node tabs switch panels, so panels never open by themselves while
+  // zooming, and the map always shows its neighbour labels. Desktop keeps the auto-panels choice.
+  const onPhone = () => document.body.classList.contains("sp-mobile-panels");
+  const autoPanels = () => autoOpen && !onPhone();
   const peek = document.createElement("div");
   peek.className = "sp-map-peek";
   peek.setAttribute("aria-hidden", "true");
@@ -326,7 +330,7 @@ export function mountPanels(canvasApi = window.__catalogueCanvas) {
   let peekId = null;
 
   function applyMapCap() {
-    canvasApi.setMaxProgress?.(autoOpen && mapOpen && (panel2Open || panel3Open) ? 0.4 : null);
+    canvasApi.setMaxProgress?.(autoPanels() && mapOpen && (panel2Open || panel3Open) ? 0.4 : null);
   }
 
   function updateMapPeek(progress = canvasApi.progress(canvasApi.getScale())) {
@@ -361,7 +365,7 @@ export function mountPanels(canvasApi = window.__catalogueCanvas) {
     });
   }
   function updateMapTabs() {
-    const active = !autoOpen && mapOpen && !panel2Open && !panel3Open;
+    const active = onPhone() ? mapOpen && activeLevel === 1 : !autoOpen && mapOpen && !panel2Open && !panel3Open;
     mapTabLayer.hidden = !active;
     if (!active) return;
     const header = slots.get(1).header;
@@ -451,7 +455,7 @@ export function mountPanels(canvasApi = window.__catalogueCanvas) {
     for (const [level, info] of slots) {
       info.actions.replaceChildren();
       updateHeader(level);
-      if (level === 1 && isOpen(1)) {
+      if (level === 1 && isOpen(1) && !onPhone()) {
         const toggle = addActionButton(info.actions, autoOpen ? "auto panels" : "stay in map", "Toggle automatic panel opening while zooming", () => {
           autoOpen = !autoOpen;
           localStorage.setItem("rc-auto-open", autoOpen ? "on" : "off");
@@ -1816,14 +1820,14 @@ export function mountPanels(canvasApi = window.__catalogueCanvas) {
   }, true);
 
   function onMapScale(scale) {
-    if (!autoOpen) scheduleMapTabs();
+    if (!autoPanels()) scheduleMapTabs();
     const progress = canvasApi.progress(scale);
     const now = performance.now();
     if (now > ignoreScaleUntil) {
-      if (mapOpen && autoOpen && progress >= TEXT_PROGRESS && !panel2Open && !textDismissed) {
+      if (mapOpen && autoPanels() && progress >= TEXT_PROGRESS && !panel2Open && !textDismissed) {
         openText();
       }
-      if (mapOpen && autoOpen && progress >= NODE_PROGRESS && !panel3Open && !nodeDismissed) {
+      if (mapOpen && autoPanels() && progress >= NODE_PROGRESS && !panel3Open && !nodeDismissed) {
         openNode(smallestDistance(graph.nodes, nearestAtPointer()));
       }
       if (mapOpen && progress < NODE_PROGRESS && lastMapProgress >= NODE_PROGRESS && panel3Open) closePanel(3);
@@ -1924,6 +1928,9 @@ export function mountPanels(canvasApi = window.__catalogueCanvas) {
       readingScaleHome.parent.insertBefore(readingScale, readingScaleHome.next?.parentNode === readingScaleHome.parent ? readingScaleHome.next : null);
     }
     if (mobile && activeLevel === 1) selectLevel(1);
+    updateHeaders();
+    applyMapCap();
+    scheduleMapTabs();
     updateMapOverlay();
   }
   mobileQuery.addEventListener("change", setMobileState);
@@ -1997,7 +2004,7 @@ export function mountPanels(canvasApi = window.__catalogueCanvas) {
   }
 
   viewport.addEventListener("scroll", followMap, { passive: true });
-  viewport.addEventListener("scroll", () => { updateMapOverlay(); if (!autoOpen) { updateMapPeek(); scheduleMapTabs(); } }, { passive: true });
+  viewport.addEventListener("scroll", () => { updateMapOverlay(); if (!autoPanels()) { updateMapPeek(); scheduleMapTabs(); } }, { passive: true });
   window.addEventListener("resize", updateMapOverlay);
   layout.addEventListener("dblclick", (event) => {
     if (event.target instanceof Element && event.target.closest(".sp-label[data-group-id]")) {
