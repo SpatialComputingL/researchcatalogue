@@ -839,10 +839,12 @@
     const visualScale = readCanvasScale();
     const center = viewportContentCenter();
     fitToViewport = false;
+    const anchor = amount > 0.001 ? window.__zoomAnchor?.(center.x, center.y) || center : center;
     setScaleAtWorldPoint(nextScale, {
-      x: (center.x - rect.left) / visualScale,
-      y: (center.y - rect.top) / visualScale,
-    }, center, true);
+      x: (anchor.x - rect.left) / visualScale,
+      y: (anchor.y - rect.top) / visualScale,
+    }, anchor, true);
+    if (amount <= 0.001) window.requestAnimationFrame(() => centerMapInViewport());
   };
   let readingDrag = null;
   readingScale.addEventListener("pointerdown", (event) => {
@@ -1142,6 +1144,41 @@
   window.addEventListener("keydown", (e) => { if (e.key === "Control") heldKeys.ctrl = true; });
   window.addEventListener("keyup", (e) => { if (e.key === "Control") heldKeys.ctrl = false; });
   window.addEventListener("blur", () => { heldKeys.ctrl = false; });
+  const anchorLock = { el: null, time: 0 };
+  const clampToViewport = (viewportRect, cx, cy) => ({
+    x: Math.max(viewportRect.left + 20, Math.min(viewportRect.right - 20, cx)),
+    y: Math.max(viewportRect.top + 20, Math.min(viewportRect.bottom - 20, cy)),
+  });
+  const zoomAnchorOnObject = (x, y) => {
+    const viewportRect = zoomViewport.getBoundingClientRect();
+    const now = performance.now();
+    if (anchorLock.el?.isConnected && now - anchorLock.time < 450) {
+      anchorLock.time = now;
+      const rect = anchorLock.el.getBoundingClientRect();
+      return clampToViewport(viewportRect, rect.left + rect.width / 2, rect.top + rect.height / 2);
+    }
+    anchorLock.el = null;
+    let best = null;
+    for (const node of zoomCanvas.querySelectorAll(".node[data-node-id]:not(.group)")) {
+      if (node.offsetParent === null && getComputedStyle(node).display === "none") continue;
+      const rect = node.getBoundingClientRect();
+      if (rect.width < 2 || rect.height < 2) continue;
+      const dx = Math.max(rect.left - x, 0, x - rect.right);
+      const dy = Math.max(rect.top - y, 0, y - rect.bottom);
+      const distance = Math.hypot(dx, dy);
+      if (distance === 0) return { x, y };
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      const inView = cx > viewportRect.left && cx < viewportRect.right && cy > viewportRect.top && cy < viewportRect.bottom;
+      const score = distance + (inView ? 0 : 1e5);
+      if (!best || score < best.score) best = { score, x: cx, y: cy, inView, node };
+    }
+    if (!best) return { x, y };
+    anchorLock.el = best.node;
+    anchorLock.time = now;
+    return clampToViewport(viewportRect, best.x, best.y);
+  };
+  window.__zoomAnchor = zoomAnchorOnObject;
   zoomViewport.addEventListener("wheel", (event) => {
     const unit = event.deltaMode === WheelEvent.DOM_DELTA_LINE
       ? 16
@@ -1152,7 +1189,7 @@
       event.preventDefault();
       const keyHeld = event.metaKey || heldKeys.ctrl;
       const zoomDelta = keyHeld ? Math.max(-60, Math.min(60, deltaY)) * 0.012 : deltaY * 0.037;
-      window.zoomBy(Math.exp(-zoomDelta), { x: event.clientX, y: event.clientY }, true);
+      window.zoomBy(Math.exp(-zoomDelta), zoomDelta < 0 ? zoomAnchorOnObject(event.clientX, event.clientY) : { x: event.clientX, y: event.clientY }, true);
       return;
     }
     const now = performance.now();
@@ -1194,7 +1231,7 @@
     }
     if (Math.abs(deltaY) >= Math.abs(deltaX)) {
       const step = Math.max(-80, Math.min(80, deltaY)) * 0.004;
-      window.zoomBy(Math.exp(-step), { x: event.clientX, y: event.clientY }, true);
+      window.zoomBy(Math.exp(-step), step < 0 ? zoomAnchorOnObject(event.clientX, event.clientY) : { x: event.clientX, y: event.clientY }, true);
       return;
     }
     zoomViewport.scrollLeft = Math.max(
@@ -1473,13 +1510,113 @@
     zoomToProgress: zoomToReadingProgress,
     setMaxProgress(value) {
       maxProgressCap = value;
-      if (value !== null && targetScale > capScale() + 0.0005) {
-        zoomToReadingProgress(value);
-      }
     },
     frameCanvas: () => frameCanvas(),
   };
   import("./js/panels.js")
     .then(({ mountPanels }) => mountPanels(window.__catalogueCanvas))
     .catch((error) => console.error("Could not initialize the guided reading panels.", error));
+
+  // Folding is disabled: branches and heading sections stay open.
+  document.addEventListener("click", (event) => {
+    if (!(event.target instanceof Element)) return;
+    if (event.target.closest(".branch-control, .advanced-group-control")) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      return;
+    }
+    const summary = event.target.closest("summary.heading-summary");
+    if (summary && !event.target.closest("a, button")) event.preventDefault();
+  }, true);
+  const openAllSections = () => {
+    for (const details of document.querySelectorAll("details.heading-section:not([open])")) details.open = true;
+  };
+  openAllSections();
+  window.__catalogueOpenSections = openAllSections;
+
+  // Empty space inside a note's text blocks drags the note, as the note background does.
+  const textBlocks = ".node-content p, .node-content li, .node-content h1, .node-content h2, .node-content h3, .node-content h4, .node-content h5, .node-content h6, .node-content blockquote, .node-content summary";
+  window.addEventListener("pointerdown", (event) => {
+    if (event.__emptyDrag || event.button !== 0 || event.pointerType === "touch" || event.altKey || event.shiftKey || event.metaKey || event.ctrlKey) return;
+    const target = event.target instanceof Element ? event.target : null;
+    if (!target || !zoomCanvas.contains(target) || target.closest("a, button, input, select, textarea, iframe, audio, video, pre, code, table")) return;
+    const block = target.closest(textBlocks);
+    const node = target.closest(".node[data-node-id]");
+    if (!block || !node || node.classList.contains("group")) return;
+    const range = document.createRange();
+    range.selectNodeContents(block);
+    const overText = [...range.getClientRects()].some((rect) => (
+      event.clientX >= rect.left - 2 && event.clientX <= rect.right + 2
+      && event.clientY >= rect.top - 2 && event.clientY <= rect.bottom + 2
+    ));
+    if (overText) return;
+    event.stopImmediatePropagation();
+    const forwarded = new PointerEvent("pointerdown", {
+      bubbles: true, cancelable: true, composed: true, view: window,
+      clientX: event.clientX, clientY: event.clientY, screenX: event.screenX, screenY: event.screenY,
+      button: 0, buttons: event.buttons, pointerId: event.pointerId, pointerType: event.pointerType, isPrimary: event.isPrimary,
+    });
+    forwarded.__emptyDrag = true;
+    node.dispatchEvent(forwarded);
+  }, true);
+
+  let hoverNode = null;
+  let hoverFrame = 0;
+  window.addEventListener("pointermove", (event) => {
+    if (event.buttons || hoverFrame) return;
+    const { clientX, clientY } = event;
+    const target = event.target instanceof Element ? event.target : null;
+    hoverFrame = requestAnimationFrame(() => {
+      hoverFrame = 0;
+      let next = null;
+      const block = target && zoomCanvas.contains(target) && !target.closest("a, button, input, select, textarea, iframe, audio, video, pre, code, table")
+        ? target.closest(textBlocks) : null;
+      const node = block && target.closest(".node[data-node-id]");
+      if (node && !node.classList.contains("group")) {
+        const range = document.createRange();
+        range.selectNodeContents(block);
+        const overText = [...range.getClientRects()].some((rect) => (
+          clientX >= rect.left - 2 && clientX <= rect.right + 2 && clientY >= rect.top - 2 && clientY <= rect.bottom + 2
+        ));
+        if (!overText) next = node;
+      }
+      if (next !== hoverNode) {
+        hoverNode?.classList.remove("rc-empty-hover");
+        next?.classList.add("rc-empty-hover");
+        hoverNode = next;
+      }
+    });
+  }, { passive: true });
+
+  // Below the exporter's own 2.5% floor its drag maths lags the real scale; rescale
+  // pointer travel so a dragged note stays under the pointer.
+  let noteDragStart = null;
+  window.addEventListener("pointerdown", (event) => {
+    noteDragStart = null;
+    if (event.__emptyDrag || event.button !== 0 || !(event.target instanceof Element)) return;
+    if (zoomCanvas.contains(event.target) && event.target.closest(".node[data-node-id]")) {
+      noteDragStart = { id: event.pointerId, x: event.clientX, y: event.clientY };
+    }
+  }, true);
+  const rescaleNoteDrag = (event) => {
+    if (!noteDragStart || event.__rescaled || event.pointerId !== noteDragStart.id) return;
+    const scale = readCanvasScale();
+    if (!(scale > 0 && scale < 0.025)) return;
+    const k = 0.025 / scale;
+    event.stopImmediatePropagation();
+    const forwarded = new PointerEvent(event.type, {
+      bubbles: true, cancelable: true, composed: true, view: window,
+      clientX: noteDragStart.x + (event.clientX - noteDragStart.x) * k,
+      clientY: noteDragStart.y + (event.clientY - noteDragStart.y) * k,
+      button: event.button, buttons: event.buttons, pointerId: event.pointerId,
+      pointerType: event.pointerType, isPrimary: event.isPrimary,
+    });
+    forwarded.__rescaled = true;
+    (event.target || document).dispatchEvent(forwarded);
+  };
+  window.addEventListener("pointermove", rescaleNoteDrag, true);
+  window.addEventListener("pointerup", (event) => {
+    rescaleNoteDrag(event);
+    noteDragStart = null;
+  }, true);
 })();

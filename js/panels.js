@@ -425,6 +425,24 @@ export function mountPanels(canvasApi = window.__catalogueCanvas) {
     scheduleRender();
   }
 
+  let emphasis = 2;
+  function emphasize(level) {
+    const open = visibleLevels();
+    if (level === 1 || !open.includes(level) || open.length < 2) return;
+    emphasis = level;
+    if (open.length === 3) widths[3] = level === 2 ? [0.25, 0.5] : [0.25, 0.25];
+    else if (open[0] === 1) widths[2] = [0.3];
+    else widths[2] = [level === 2 ? 0.6 : 0.4];
+    applyWidths();
+    updateMapOverlay();
+    scheduleRender();
+  }
+  for (const level of [2, 3]) {
+    slots.get(level).slot.addEventListener("pointerdown", () => {
+      if (emphasis !== level) emphasize(level);
+    }, true);
+  }
+
   function persistWidths() {
     try { localStorage.setItem("rc-panel-widths", JSON.stringify(widths)); } catch { /* storage unavailable */ }
   }
@@ -591,11 +609,12 @@ export function mountPanels(canvasApi = window.__catalogueCanvas) {
       onHalf?.();
       return;
     }
+    const span = Math.hypot(point.x - from.x, point.y - from.y);
     panel.animation = {
       from,
       to: point,
       start: performance.now(),
-      duration: 600,
+      duration: Math.round(Math.min(1700, 750 + span / 5)),
       id,
       groupId,
       swapped: false,
@@ -711,6 +730,8 @@ export function mountPanels(canvasApi = window.__catalogueCanvas) {
     else setFocus(panel3, cardCenter(node), node.id, node.groupId);
     ignoreScaleUntil = performance.now() + 700;
     syncLayout();
+    emphasis = 0;
+    emphasize(2);
   }
 
   function goToNode(node) {
@@ -926,13 +947,13 @@ export function mountPanels(canvasApi = window.__catalogueCanvas) {
     const sides = { left: [], right: [] };
     extras.forEach((id, index) => sides[index % 2 ? "right" : "left"].push(id));
     const peek = extras.length ? Math.round(width * 0.12) : 0;
-    const band = Math.round(height * 0.26);
+    const band = Math.round(height * 0.22);
     const topBand = rows[0].ids.length ? band : 0;
     const bottomBand = rows[1].ids.length ? band : 0;
     const labelRoom = 22;
     const availableHeight = height - topBand - bottomBand - labelRoom * 2;
     const focusScale = Math.max(0.1, Math.min(
-      Math.max(panel.config.zoom, 1.9),
+      Math.max(panel.config.zoom, 2.8),
       (width - 8 - peek * 2) / focus.width,
       availableHeight / focus.height,
     ));
@@ -1088,7 +1109,7 @@ export function mountPanels(canvasApi = window.__catalogueCanvas) {
 
     wrapFocus(panel);
     if (panel.level === 2 && mapOpen && !panel.synced) panel.synced = { x: NaN, y: NaN };
-    if (panel.level === 2 && mapOpen && (panel.synced.x !== panel.focus.x || panel.synced.y !== panel.focus.y)) {
+    if (panel.level === 2 && mapOpen && !panel.animation && (panel.synced.x !== panel.focus.x || panel.synced.y !== panel.focus.y)) {
       panel.synced = { ...panel.focus };
       lastDrive = now;
       canvasApi.panToWorld?.(panel.focus.x, panel.focus.y);
@@ -1125,6 +1146,7 @@ export function mountPanels(canvasApi = window.__catalogueCanvas) {
         card.style.transform = `translate3d(${place.left}px, ${place.top}px, 0) scale(${place.scale})`;
         card.style.opacity = String(opacity);
         card.style.zIndex = isFocus ? "2" : "1";
+        card.style.setProperty("--sp-read", isFocus ? String(Math.max(1, Math.min(1.4, panel.size.width / 700))) : "1");
         continue;
       }
       const center = projectPoint(cardCenter(node), panel.focus, panel.config, panel.size);
@@ -1333,6 +1355,7 @@ export function mountPanels(canvasApi = window.__catalogueCanvas) {
   let activeRouteLength = 0;
 
   function drawTourRoute(tour, stop, progress = 0) {
+    paintTourBadges(tour, stop);
     routeState = { tour, stop, progress, animation: false };
     routeGroup.replaceChildren();
     activeRoutePath = null;
@@ -1421,6 +1444,7 @@ export function mountPanels(canvasApi = window.__catalogueCanvas) {
   }
 
   function clearTourRoute() {
+    paintTourBadges(null);
     routeState = null;
     routeGeometry = [];
     activeRoutePath = null;
@@ -1433,13 +1457,41 @@ export function mountPanels(canvasApi = window.__catalogueCanvas) {
   function startTourStop(nodeId) {
     const node = graph.nodeOf(nodeId);
     if (!node) return;
+    const wasOpen = panel2Open && !panel3Open;
     panel2Open = true;
-    panel3Open = true;
-    activeLevel = 3;
+    panel3Open = false;
+    mapOpen = true;
+    activeLevel = 2;
+    emphasis = 0;
     const group = graph.groupOf(node.id);
-    setFocus(panel3, cardCenter(node), node.id, node.groupId);
-    if (group) setFocus(panel2, groupCenter(group), node.id, group.id);
+    panel3.focusId = node.id;
+    panel3.focus = cardCenter(node);
+    if (wasOpen) animateFocus(panel2, cardCenter(node), node.id, node.groupId);
+    else setFocus(panel2, cardCenter(node), node.id, node.groupId);
+    ignoreScaleUntil = performance.now() + 900;
+    lastDrive = performance.now() + 1200;
+    if (canvasApi.progress(canvasApi.getScale()) < 0.2) canvasApi.zoomToProgress(0.28);
+    const target = cardCenter(node);
+    const pan = () => canvasApi.panToWorld?.(target.x, target.y);
+    pan();
+    [80, 450].forEach((delay) => window.setTimeout(() => { lastDrive = performance.now() + 500; pan(); }, delay));
     syncLayout();
+  }
+
+  let tourStyle = null;
+  function paintTourBadges(tour, stop) {
+    tourStyle ||= document.head.appendChild(document.createElement("style"));
+    if (!tour) {
+      tourStyle.textContent = "";
+      return;
+    }
+    tourStyle.textContent = tour.stops.map((entry, index) => {
+      const color = graph.groupOf(entry.nodeId)?.color || "currentColor";
+      const id = CSS.escape(entry.nodeId);
+      const active = index === stop;
+      return `.sp-card[data-node-id="${id}"]::after{content:"${index + 1}";--tour-color:${color};${active ? "background:var(--tour-color);color:#000;" : ""}}`
+        + `.sp-card[data-node-id="${id}"]{${active ? "box-shadow:0 0 0 3px " + color + ";" : ""}}`;
+    }).join("\n");
   }
 
   function handleCardLink(link) {

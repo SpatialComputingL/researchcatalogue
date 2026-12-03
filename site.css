@@ -3037,3 +3037,37 @@ body.sp-resizing .sp-divider { transition: none; }
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
+
+.branch-control,
+.advanced-group-control { display: none !important; }
+summary.heading-summary { cursor: default; list-style: none; }
+summary.heading-summary::-webkit-details-marker { display: none; }
+
+.sp-card[data-node-id]::after {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  box-sizing: border-box;
+  border: 2px solid var(--tour-color, currentColor);
+  border-radius: 11px;
+  background: #000;
+  color: var(--tour-color, #fff);
+  font: 700 12px/18px Arial, Helvetica, sans-serif;
+  text-align: center;
+  z-index: 5;
+  pointer-events: none;
+}
+.tour-caption {
+  top: 66%;
+}
+
+.sp-card .node-content {
+  zoom: var(--sp-read, 1);
+}
+.rc-empty-hover,
+.rc-empty-hover * {
+  cursor: move !important;
+}
