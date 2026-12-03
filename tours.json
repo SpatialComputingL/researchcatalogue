@@ -1,0 +1,69 @@
+[
+  {
+    "id": "body-to-sound",
+    "title": "From body to sound",
+    "minutes": 8,
+    "stops": [
+      { "node": "Azure Kinects calibration", "text": "Begin with the calibration decisions that connect the sensors to the room." },
+      { "node": "Azure Kinect sensors", "text": "Follow the sensor component and the data it makes available." },
+      { "node": "Virtual objects", "text": "See how the system represents objects in the scene." },
+      { "node": "Calculations", "text": "Trace the calculation stage that connects movement to spatial output." },
+      { "node": "Ambisonics sound control", "text": "Continue from spatial data into the lab’s sound-control notes." },
+      { "node": "Max-MSP ambisonic renderer", "text": "Finish at the renderer and its place in the signal chain." }
+    ]
+  },
+  {
+    "id": "body-driven-360-video",
+    "title": "Body-driven 360 video",
+    "minutes": 7,
+    "stops": [
+      { "node": "Azure Kinect sensors", "text": "Start with the sensor component used by the lab." },
+      { "node": "Calculations", "text": "See how movement data is interpreted by the calculation component." },
+      { "node": "360 navigation", "text": "Move into the navigation component for the 360 environment." },
+      { "node": "Wall projection", "text": "Explore the wall projection output." },
+      { "node": "Floor projection", "text": "Compare it with the floor projection output." }
+    ]
+  },
+  {
+    "id": "live-visuals-from-sound",
+    "title": "Live visuals from sound",
+    "minutes": 5,
+    "stops": [
+      { "node": "Audio analysis", "text": "Begin with the audio-analysis component and its documented inputs." },
+      { "node": "Calculations", "text": "Follow the calculation component in the visual signal path." },
+      { "node": "Wall projection", "text": "See where the visual output reaches the wall projection." }
+    ]
+  },
+  {
+    "id": "rehearse-at-a-desk",
+    "title": "Rehearse at a desk",
+    "minutes": 6,
+    "stops": [
+      { "node": "Lab model", "text": "Start with the lab model and its coordinate frame." },
+      { "node": "Simulator", "text": "Move to the simulator and its documented limitations." },
+      { "node": "Virtual object viewer", "text": "Inspect the virtual object viewer component." },
+      { "node": "Azure Kinect sensors", "text": "Finish with the sensor component, including its simulation notes." }
+    ]
+  },
+  {
+    "id": "camera-images-into-projection",
+    "title": "Camera images into projection",
+    "minutes": 5,
+    "stops": [
+      { "node": "Azure Kinects calibration", "text": "Begin with the calibration process." },
+      { "node": "Azure Kinect cameras", "text": "Follow the camera component and its documented NDI connection." },
+      { "node": "Wall projection", "text": "End at the wall projection output." }
+    ]
+  },
+  {
+    "id": "starting-a-new-project-in-the-lab",
+    "title": "Starting a new project in the lab",
+    "minutes": 6,
+    "stops": [
+      { "node": "Abstract Spatial Computing Lab", "text": "Begin with the lab’s overview." },
+      { "node": "Lab Tools", "text": "See how the project describes the available tools." },
+      { "node": "Inventory", "text": "Browse the documented equipment and resources." },
+      { "node": "Azure Kinects calibration", "text": "Finish with the calibration notes for a concrete system workflow." }
+    ]
+  }
+]
