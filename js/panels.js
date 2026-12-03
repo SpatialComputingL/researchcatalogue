@@ -345,6 +345,107 @@ export function mountPanels(canvasApi = window.__catalogueCanvas) {
     peek.replaceChildren(content);
   }
 
+  // Stay-in-map mode: neighbour labels on the map's own edges. The note nearest the centre of the
+  // map is the focus; its neighbours that lie outside the view get a label on the edge they lie
+  // towards, and a click pans the map there (animated), so you can walk the network in the map.
+  const mapTabLayer = document.createElement("div");
+  mapTabLayer.className = "sp-tab-layer sp-map-tab-layer";
+  mapSlot.append(mapTabLayer);
+  const mapTabs = new Map();
+  let mapTabFrame = 0;
+  function scheduleMapTabs() {
+    if (mapTabFrame) return;
+    mapTabFrame = requestAnimationFrame(() => {
+      mapTabFrame = 0;
+      updateMapTabs();
+    });
+  }
+  function updateMapTabs() {
+    const active = !autoOpen && mapOpen && !panel2Open && !panel3Open;
+    mapTabLayer.hidden = !active;
+    if (!active) return;
+    const header = slots.get(1).header;
+    const view = viewport.getBoundingClientRect();
+    const slotRect = mapSlot.getBoundingClientRect();
+    mapTabLayer.style.top = `${view.top - slotRect.top}px`;
+    mapTabLayer.style.left = `${view.left - slotRect.left}px`;
+    mapTabLayer.style.width = `${view.width}px`;
+    mapTabLayer.style.height = `${view.height}px`;
+    mapTabLayer.style.right = "auto";
+    mapTabLayer.style.bottom = "auto";
+    const centre = canvasApi.getWorldPoint();
+    const focus = Number.isFinite(centre?.x) ? smallestDistance(graph.nodes, centre) : null;
+    const used = new Set();
+    if (focus && header) {
+      const scale = canvasApi.getScale();
+      const canvasRect = canvasApi.canvas.getBoundingClientRect();
+      const width = view.width;
+      const height = view.height;
+      const thickness = 26;
+      const links = graph.neighbours(focus.id);
+      const sides = { left: [], right: [], top: [], bottom: [] };
+      for (const id of new Set([...links.in, ...links.out])) {
+        if (id === focus.id) continue;
+        const node = graph.nodeOf(id);
+        if (!node) continue;
+        const left = canvasRect.left + node.left * scale - view.left;
+        const top = canvasRect.top + node.top * scale - view.top;
+        const inside = left >= 0 && top >= 0 && left + node.width * scale <= width && top + node.height * scale <= height;
+        if (inside) continue;
+        const c = cardCenter(node);
+        const cx = canvasRect.left + c.x * scale - view.left;
+        const cy = canvasRect.top + c.y * scale - view.top;
+        const dx = cx - width / 2;
+        const dy = cy - height / 2;
+        const horizontal = Math.abs(dx) * height > Math.abs(dy) * width;
+        const side = horizontal ? (dx < 0 ? "left" : "right") : (dy < 0 ? "top" : "bottom");
+        sides[side].push({ id, node, wanted: horizontal ? cy : cx });
+      }
+      for (const [side, items] of Object.entries(sides)) {
+        const vertical = side === "left" || side === "right";
+        const extent = vertical ? height : width;
+        items.sort((a, b) => a.wanted - b.wanted);
+        let cursor = 8;
+        for (const item of items) {
+          const text = item.node.title.length > 28 ? `${item.node.title.slice(0, 27)}…` : item.node.title;
+          const length = Math.round(text.length * 7.4 + 22);
+          const start = Math.max(cursor, Math.min(extent - length - 8, item.wanted - length / 2));
+          cursor = start + length + 6;
+          let tab = mapTabs.get(item.id);
+          if (!tab) {
+            tab = document.createElement("button");
+            tab.type = "button";
+            tab.className = "sp-tab";
+            tab.addEventListener("click", () => {
+              const target = graph.nodeOf(tab.dataset.nodeId);
+              if (!target) return;
+              const point = cardCenter(target);
+              canvasApi.panToWorld?.(point.x, point.y);
+            });
+            mapTabLayer.append(tab);
+            mapTabs.set(item.id, tab);
+          }
+          used.add(item.id);
+          const tabColor = !item.node.color || /^currentcolor$/i.test(item.node.color) ? "#d6d6da" : item.node.color;
+          tab.dataset.nodeId = item.id;
+          tab.dataset.side = side;
+          tab.hidden = false;
+          tab.textContent = text;
+          tab.title = `Go to: ${item.node.title}`;
+          tab.style.setProperty("--tab-color", tabColor);
+          tab.style.color = tabTextColor(tabColor);
+          tab.style.left = side === "left" ? "0" : side === "right" ? "" : `${start}px`;
+          tab.style.right = side === "right" ? "0" : "";
+          tab.style.top = side === "top" ? "0" : vertical ? `${start}px` : "";
+          tab.style.bottom = side === "bottom" ? "0" : "";
+          tab.style.width = vertical ? `${thickness}px` : `${length}px`;
+          tab.style.height = vertical ? `${length}px` : `${thickness}px`;
+        }
+      }
+    }
+    for (const [id, tab] of mapTabs) if (!used.has(id)) tab.hidden = true;
+  }
+
   function updateHeaders() {
     const open = visibleLevels();
     for (const [level, info] of slots) {
@@ -354,9 +455,18 @@ export function mountPanels(canvasApi = window.__catalogueCanvas) {
         const toggle = addActionButton(info.actions, autoOpen ? "auto panels" : "stay in map", "Toggle automatic panel opening while zooming", () => {
           autoOpen = !autoOpen;
           localStorage.setItem("rc-auto-open", autoOpen ? "on" : "off");
+          // Stay in map: the text and node panels close; the map gets its own neighbour labels
+          if (!autoOpen && (panel2Open || panel3Open)) {
+            panel2Open = false;
+            panel3Open = false;
+            mapOpen = true;
+            activeLevel = 1;
+            syncLayout();
+          }
           applyMapCap();
           updateHeaders();
           updateMapPeek();
+          scheduleMapTabs();
         });
         toggle.setAttribute("aria-pressed", String(autoOpen));
       }
@@ -518,6 +628,7 @@ export function mountPanels(canvasApi = window.__catalogueCanvas) {
     document.body.classList.toggle("sp-panels-open", count > 1);
     document.body.classList.toggle("sp-map-closed", !mapOpen);
     placeMinimap();
+    if (typeof scheduleMapTabs === "function") scheduleMapTabs();
     layout.dataset.count = String(count);
     for (const [level, info] of slots) {
       const opening = layoutReady && info.slot.hidden && isOpen(level);
@@ -1705,6 +1816,7 @@ export function mountPanels(canvasApi = window.__catalogueCanvas) {
   }, true);
 
   function onMapScale(scale) {
+    if (!autoOpen) scheduleMapTabs();
     const progress = canvasApi.progress(scale);
     const now = performance.now();
     if (now > ignoreScaleUntil) {
@@ -1885,7 +1997,7 @@ export function mountPanels(canvasApi = window.__catalogueCanvas) {
   }
 
   viewport.addEventListener("scroll", followMap, { passive: true });
-  viewport.addEventListener("scroll", () => { updateMapOverlay(); if (!autoOpen) updateMapPeek(); }, { passive: true });
+  viewport.addEventListener("scroll", () => { updateMapOverlay(); if (!autoOpen) { updateMapPeek(); scheduleMapTabs(); } }, { passive: true });
   window.addEventListener("resize", updateMapOverlay);
   layout.addEventListener("dblclick", (event) => {
     if (event.target instanceof Element && event.target.closest(".sp-label[data-group-id]")) {
@@ -1895,6 +2007,7 @@ export function mountPanels(canvasApi = window.__catalogueCanvas) {
   new ResizeObserver(() => {
     document.body.classList.toggle("rc-map-narrow", viewport.clientWidth < 560);
     placeMinimap();
+    scheduleMapTabs();
     updateMapOverlay();
   }).observe(viewport);
 
