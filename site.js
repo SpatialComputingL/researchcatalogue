@@ -653,6 +653,7 @@
     zoomViewport.dispatchEvent(new Event("scroll"));
   };
   let zoomAnimationFrame = 0;
+  let panAnimationFrame = 0;
   const cancelZoomAnimation = () => {
     if (!zoomAnimationFrame) return;
     cancelAnimationFrame(zoomAnimationFrame);
@@ -686,7 +687,7 @@
       const screenWidth = Number(node.dataset.canvasWidth || 0) * scale;
       const screenHeight = Number(node.dataset.canvasHeight || 0) * scale;
       const widthFit = (screenWidth - 8) / Math.max(1, title.length * 0.56);
-      const labelSize = Math.max(5, Math.min(13, screenHeight * 0.62, widthFit));
+      const labelSize = Math.max(11, Math.min(14, screenHeight * 0.62, widthFit));
       node.style.setProperty("--overview-label-size", `${labelSize}px`);
     }
     if (detailsChanged) for (const title of zoomCanvas.querySelectorAll(".group-title[data-group-title-node-id]")) {
@@ -694,7 +695,7 @@
       const text = title.querySelector(".group-title-text")?.textContent?.trim() || "";
       const availableWidth = Number(node?.dataset.canvasWidth || 0) * scale;
       const widthFit = availableWidth / Math.max(1, text.length * 0.58);
-      const titleSize = Math.max(9, Math.min(12 + 6 * Math.min(scale, 1), widthFit));
+      const titleSize = Math.max(scale < 0.2 ? 15 : 9, Math.min(12 + 6 * Math.min(scale, 1), widthFit));
       title.style.setProperty("--group-title-size", `${titleSize}px`);
     }
     const edgeLabelScale = Math.min(3.75, 1.25 / Math.sqrt(Math.max(scale, 0.01)));
@@ -1528,12 +1529,38 @@
         y: ((clientY ?? center.y) - rect.top) / scale,
       };
     },
-    panToWorld(worldX, worldY) {
+    panToWorld(worldX, worldY, instant = false) {
       const rect = zoomCanvas.getBoundingClientRect();
       const scale = readCanvasScale();
       const center = viewportContentCenter();
-      zoomViewport.scrollLeft += rect.left + worldX * scale - center.x;
-      zoomViewport.scrollTop += rect.top + worldY * scale - center.y;
+      const dx = rect.left + worldX * scale - center.x;
+      const dy = rect.top + worldY * scale - center.y;
+      if (panAnimationFrame) cancelAnimationFrame(panAnimationFrame);
+      panAnimationFrame = 0;
+      const distance = Math.hypot(dx, dy);
+      if (instant || distance < 2 || matchMedia("(prefers-reduced-motion: reduce)").matches && distance < 2) {
+        zoomViewport.scrollLeft += dx;
+        zoomViewport.scrollTop += dy;
+        return;
+      }
+      const startLeft = zoomViewport.scrollLeft;
+      const startTop = zoomViewport.scrollTop;
+      const duration = Math.min(700, 260 + distance * 0.35);
+      const start = performance.now();
+      const cancel = () => {
+        if (panAnimationFrame) cancelAnimationFrame(panAnimationFrame);
+        panAnimationFrame = 0;
+      };
+      zoomViewport.addEventListener("pointerdown", cancel, { once: true, capture: true });
+      zoomViewport.addEventListener("wheel", cancel, { once: true, capture: true, passive: true });
+      const step = (time) => {
+        const t = Math.min(1, (time - start) / duration);
+        const eased = 1 - (1 - t) ** 3;
+        zoomViewport.scrollLeft = startLeft + dx * eased;
+        zoomViewport.scrollTop = startTop + dy * eased;
+        panAnimationFrame = t < 1 ? requestAnimationFrame(step) : 0;
+      };
+      panAnimationFrame = requestAnimationFrame(step);
     },
     zoomToNode,
     nodeForLink,
@@ -1715,7 +1742,7 @@
   let wrapping = false;
   const wrapPan = () => {
     const period = window.__rcWrap;
-    if (!period || wrapping || ghostRoot?.hidden || zoomAnimationFrame || zoomViewport.classList.contains("is-panning") || !canvasLayout) return;
+    if (!period || wrapping || ghostRoot?.hidden || zoomAnimationFrame || panAnimationFrame || zoomViewport.classList.contains("is-panning") || !canvasLayout) return;
     const scale = readCanvasScale();
     const rect = zoomCanvas.getBoundingClientRect();
     const view = zoomViewport.getBoundingClientRect();
@@ -1744,7 +1771,7 @@
   scheduleGhosts(1600);
   window.setInterval(() => {
     const period = window.__rcWrap;
-    if (!period || zoomAnimationFrame || zoomViewport.classList.contains("is-panning")) return;
+    if (!period || zoomAnimationFrame || panAnimationFrame || zoomViewport.classList.contains("is-panning")) return;
     if (ghostRoot) ghostRoot.hidden = readCanvasScale() < 0.04;
     const want = Math.max(400, (zoomViewport.clientWidth / (readCanvasScale() || 0.1)) * 0.95);
     if (Math.abs(want - period.gapX) / period.gapX > 0.15) scheduleGhosts(0);

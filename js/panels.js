@@ -162,6 +162,7 @@ export function mountPanels(canvasApi = window.__catalogueCanvas) {
       animation: null,
       transition: null,
       lastPlaces: new Map(),
+      naturalH: new Map(),
       raisedId: null,
       stubs: new Map(),
       inertia: null,
@@ -600,6 +601,13 @@ export function mountPanels(canvasApi = window.__catalogueCanvas) {
         const content = cloneCardContent(node, true);
         card.replaceChildren(content);
       }
+      if (panel.level === 2 && node.element.querySelector("iframe")) {
+        const live = isVisible && node.id === panel.focusId;
+        if (live !== (card.dataset.live === "1")) {
+          card.dataset.live = live ? "1" : "";
+          card.replaceChildren(cloneCardContent(node, live));
+        }
+      }
     }
   }
 
@@ -697,7 +705,7 @@ export function mountPanels(canvasApi = window.__catalogueCanvas) {
 
   function transitionNode(target) {
     if (target.id === panel3.focusId) return;
-    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    {
       panel3.transition = {
         from: new Map(panel3.lastPlaces),
         leaving: new Set(panel3.visibleIds),
@@ -928,6 +936,9 @@ export function mountPanels(canvasApi = window.__catalogueCanvas) {
     for (const [key, label] of panel.labels) if (!used.has(key)) label.style.display = "none";
   }
 
+  const READ_W = 440;
+  const NEIGHBOUR_W = 360;
+
   function layoutNodePanel(panel) {
     const { width, height } = panel.size;
     const result = new Map();
@@ -950,18 +961,32 @@ export function mountPanels(canvasApi = window.__catalogueCanvas) {
     const bottomBand = rows[1].ids.length ? band : 0;
     const labelRoom = 22;
     const availableHeight = height - topBand - bottomBand - labelRoom * 2;
-    const focusScale = Math.max(0.1, Math.min(
-      Math.max(panel.config.zoom, 3.4),
-      (width - 8 - peek * 2) / focus.width,
-      availableHeight / focus.height,
-    ));
-    const focusTop = topBand + labelRoom + Math.max(0, (availableHeight - focus.height * focusScale) / 2);
-    const focusHeight = focus.height * focusScale;
+    const avail = width - 8 - peek * 2;
+    const focusScale = Math.max(0.5, Math.min(1.3, Math.max(0.8, avail / READ_W)));
+    const focusW = Math.min(READ_W, avail / focusScale);
+    const natural = (id, w) => {
+      const card = panel.cardElements.get(id);
+      const key = `${id}|${Math.round(w)}`;
+      if (panel.naturalH.has(key)) return panel.naturalH.get(key);
+      if (!card || card.style.display === "none") return graph.nodeOf(id).height;
+      const prev = [card.style.width, card.style.height];
+      card.style.width = `${w}px`;
+      card.style.height = "auto";
+      const h = card.offsetHeight;
+      [card.style.width, card.style.height] = prev;
+      if (h > 0) panel.naturalH.set(key, h);
+      return h || graph.nodeOf(id).height;
+    };
+    const focusH = Math.min(availableHeight / focusScale, natural(focus.id, focusW));
+    const focusTop = topBand + labelRoom + Math.max(0, (availableHeight - focusH * focusScale) / 2);
+    const focusHeight = focusH * focusScale;
     result.set(focus.id, {
       scale: focusScale,
-      left: (width - focus.width * focusScale) / 2,
+      left: (width - focusW * focusScale) / 2,
       top: focusTop,
-      w: focus.width * focusScale,
+      clip: focusH,
+      clipW: focusW,
+      w: focusW * focusScale,
       h: focusHeight,
     });
     for (const row of rows) {
@@ -970,18 +995,19 @@ export function mountPanels(canvasApi = window.__catalogueCanvas) {
       row.ids.forEach((id, index) => {
         const node = graph.nodeOf(id);
         if (!node) return;
-        const scale = Math.min(0.62, (slot - 12) / node.width);
-        const clip = Math.min(node.height, (band - labelRoom - 8) / scale);
+        const scale = Math.min(0.62, (slot - 12) / NEIGHBOUR_W);
+        const clip = Math.min(natural(id, NEIGHBOUR_W), (band - labelRoom - 8) / scale);
         const shownHeight = clip * scale;
         const top = row.top ? labelRoom : height - 8 - shownHeight;
-        const cardWidth = node.width * scale;
+        const cardWidth = NEIGHBOUR_W * scale;
         const overhang = row.ids.length > 1 ? (index === 0 ? -0.1 : index === row.ids.length - 1 ? 0.1 : 0) * cardWidth : 0;
         result.set(id, {
           scale,
           left: 8 + slot * index + (slot - cardWidth) / 2 + overhang,
           top,
           clip,
-          w: node.width * scale,
+          clipW: NEIGHBOUR_W,
+          w: cardWidth,
           h: shownHeight,
           above: row.top,
         });
@@ -1144,7 +1170,7 @@ export function mountPanels(canvasApi = window.__catalogueCanvas) {
         card.style.transform = `translate3d(${place.left}px, ${place.top}px, 0) scale(${place.scale})`;
         card.style.opacity = String(opacity);
         card.style.zIndex = isFocus ? "2" : "1";
-        card.style.setProperty("--sp-read", isFocus ? String(Math.max(0.9, Math.min(1.62, panel.size.width / 620))) : "1");
+        card.style.setProperty("--sp-read", "1");
         continue;
       }
       const center = projectPoint(cardCenter(node), panel.focus, panel.config, panel.size);
@@ -1218,10 +1244,11 @@ export function mountPanels(canvasApi = window.__catalogueCanvas) {
       const night = document.body.classList.contains("theme-night");
       const nearGroup = panel.level === 2 && projectPoint(groupCenter(group), panel.focus, panel.config, panel.size).distance <= cull + 5;
       path.style.display = nearGroup ? "" : "none";
+      const round = night !== document.body.classList.contains("groups-flipped");
       path.setAttribute("stroke", group.color);
-      path.setAttribute("fill", night ? "none" : group.color);
-      path.setAttribute("fill-opacity", night ? "0" : "0.08");
-      path.setAttribute("d", night
+      path.setAttribute("fill", round ? "none" : group.color);
+      path.setAttribute("fill-opacity", round ? "0" : "0.08");
+      path.setAttribute("d", round
         ? `M ${left + (right - left) / 2} ${top} A ${(right - left) / 2} ${(bottom - top) / 2} 0 1 1 ${left + (right - left) / 2} ${bottom} A ${(right - left) / 2} ${(bottom - top) / 2} 0 1 1 ${left + (right - left) / 2} ${top}`
         : `M ${left} ${top} H ${right} V ${bottom} H ${left} Z`);
     }
@@ -1400,9 +1427,7 @@ export function mountPanels(canvasApi = window.__catalogueCanvas) {
     }
     updateMapOverlay();
     if (stop < routeGeometry.length) {
-      if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
-        updateRouteProgress(1);
-      } else {
+      {
         routeState.animation = true;
         routeState.start = performance.now();
         activeRouteLength = 0;
@@ -1473,7 +1498,6 @@ export function mountPanels(canvasApi = window.__catalogueCanvas) {
     const target = cardCenter(node);
     const pan = () => canvasApi.panToWorld?.(target.x, target.y);
     pan();
-    [80, 450].forEach((delay) => window.setTimeout(() => { lastDrive = performance.now() + 500; pan(); }, delay));
     syncLayout();
   }
 
@@ -1511,6 +1535,10 @@ export function mountPanels(canvasApi = window.__catalogueCanvas) {
     if (panel.level === 2) {
       panel.raisedId = node.id;
       scheduleRender();
+    }
+    if (mobileQuery.matches && panel.level === 2) {
+      openNode(node);
+      return;
     }
     if (node.id === panel.focusId) return;
     if (panel.level === 3 || panel3Open) turnToNode(node.id);
@@ -1797,6 +1825,11 @@ export function mountPanels(canvasApi = window.__catalogueCanvas) {
   viewport.addEventListener("scroll", followMap, { passive: true });
   viewport.addEventListener("scroll", () => { updateMapOverlay(); if (!autoOpen) updateMapPeek(); }, { passive: true });
   window.addEventListener("resize", updateMapOverlay);
+  layout.addEventListener("dblclick", (event) => {
+    if (event.target instanceof Element && event.target.closest(".sp-label[data-group-id]")) {
+      document.body.classList.toggle("groups-flipped");
+    }
+  });
   new ResizeObserver(() => {
     document.body.classList.toggle("rc-map-narrow", viewport.clientWidth < 560);
     updateMapOverlay();
