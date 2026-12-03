@@ -655,9 +655,6 @@ export function mountPanels(canvasApi = window.__catalogueCanvas) {
     }
     syncLayout();
     ignoreScaleUntil = performance.now() + 400;
-    window.setTimeout(() => {
-      if (panel3Open) canvasApi.frameCanvas();
-    }, 140);
   }
 
   function openPanel(level) {
@@ -1855,7 +1852,10 @@ export function mountPanels(canvasApi = window.__catalogueCanvas) {
   viewport.addEventListener("scroll", followMap, { passive: true });
   viewport.addEventListener("scroll", () => { updateMapOverlay(); if (!autoOpen) updateMapPeek(); }, { passive: true });
   window.addEventListener("resize", updateMapOverlay);
-  new ResizeObserver(updateMapOverlay).observe(viewport);
+  new ResizeObserver(() => {
+    document.body.classList.toggle("rc-map-narrow", viewport.clientWidth < 560);
+    updateMapOverlay();
+  }).observe(viewport);
 
   syncVisibleCards(panel2);
   syncVisibleCards(panel3);

@@ -49,7 +49,8 @@ function colorOf(element) {
 function titleOf(node) {
   return node.querySelector(".md-card-title")?.textContent?.trim()
     || node.querySelector(".node-content :is(h1, h2, h3, h4, h5, h6)")?.textContent?.trim()
-    || node.dataset.nodeId;
+    || node.querySelector(".node-content")?.textContent?.trim().split("\n")[0].slice(0, 48)
+    || "Untitled note";
 }
 
 export function createGraph(canvas = document.querySelector("#canvas"), resolveLink = null) {

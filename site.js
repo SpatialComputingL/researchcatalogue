@@ -100,6 +100,8 @@
   const hideToolbar = () => {
     window.clearTimeout(toolbarHideTimer);
     toolbarHideTimer = window.setTimeout(() => {
+      const menuOpen = document.querySelector("#minimap-toolbar-button.is-active, .toolbar [aria-expanded='true']");
+      if (menuOpen) return hideToolbar();
       if (document.querySelector("#canvas-shell:not([hidden])")) toolbar?.classList.add("is-hidden");
     }, 10000);
   };
@@ -123,7 +125,10 @@
   navigationButton.textContent = "↓ CONTENT";
   const minimapButton = document.querySelector("#minimap-toolbar-button");
   const minimapPanel = document.querySelector("#minimap-panel");
-  if (minimapButton) minimapButton.textContent = "↓ NAVIGATION";
+  if (minimapButton) {
+    minimapButton.textContent = "↓ NAVIGATION";
+    minimapButton.addEventListener("click", () => { showToolbar(); hideToolbar(); }, true);
+  }
   const externalLinksDropdown = document.createElement("div");
   externalLinksDropdown.className = "external-links-dropdown";
   const externalLinksButton = document.createElement("button");
@@ -1464,6 +1469,7 @@
       return;
     }
     const limits = zoomLimits();
+    if (maxProgressCap !== null) return;
     if (fitToViewport) {
       const bounds = boundsForVisibleNodes();
       const fitScale = Math.max(limits.minScale, Math.min(limits.maxScale, heightFitScale(bounds)));
@@ -1475,7 +1481,8 @@
       );
       return;
     }
-    const resizeFactor = Math.min(widthRatio, heightRatio);
+    // With auto panels open the map keeps its zoom when its column narrows.
+    const resizeFactor = maxProgressCap !== null ? 1 : Math.min(widthRatio, heightRatio);
     window.zoomBy(resizeFactor, {
       x: viewportRect.left + zoomViewport.clientLeft + clientWidth / 2,
       y: viewportRect.top + zoomViewport.clientTop + zoomViewport.clientHeight / 2,
@@ -1695,7 +1702,7 @@
   let wrapping = false;
   const wrapPan = () => {
     const period = window.__rcWrap;
-    if (!period || wrapping || zoomAnimationFrame || zoomViewport.classList.contains("is-panning") || !canvasLayout) return;
+    if (!period || wrapping || ghostRoot?.hidden || zoomAnimationFrame || zoomViewport.classList.contains("is-panning") || !canvasLayout) return;
     const scale = readCanvasScale();
     const rect = zoomCanvas.getBoundingClientRect();
     const view = zoomViewport.getBoundingClientRect();
@@ -1725,6 +1732,7 @@
   window.setInterval(() => {
     const period = window.__rcWrap;
     if (!period || zoomAnimationFrame || zoomViewport.classList.contains("is-panning")) return;
+    if (ghostRoot) ghostRoot.hidden = readCanvasScale() < 0.04;
     const want = Math.max(400, (zoomViewport.clientWidth / (readCanvasScale() || 0.1)) * 0.95);
     if (Math.abs(want - period.gapX) / period.gapX > 0.15) scheduleGhosts(0);
   }, 700);

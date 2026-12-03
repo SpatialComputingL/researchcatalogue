@@ -3094,3 +3094,8 @@ summary.heading-summary::-webkit-details-marker { display: none; }
 body.rc-lod #canvas .node:not(.group) > * { visibility: hidden; }
 body.rc-lod #canvas .node:not(.group) { opacity: 0.45; }
 body.rc-lod #canvas svg { opacity: 0.5; }
+
+/* A narrow map column has no room for the minimap; it would cover the panel header */
+body.rc-map-narrow .minimap { display: none !important; }
+
+.rc-ghost-root[hidden] { display: none !important; }
