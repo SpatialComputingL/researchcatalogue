@@ -1,5 +1,5 @@
 import { createGraph } from "./graph.js?v=c8cf181c";
-import { groupPoints, panelConfig, projectPoint } from "./sphere.js?v=af29ac69";
+import { groupPoints, panelConfig, projectPoint } from "./sphere.js?v=8d187b92";
 import { initializeTours } from "./tours.js";
 
 const SVG_NS = "http://www.w3.org/2000/svg";

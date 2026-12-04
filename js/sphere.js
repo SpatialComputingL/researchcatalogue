@@ -1,5 +1,5 @@
 const NODE_CLEAR_BAND = 0.74;
-const CULL_WORLD = 3200;
+const CULL_WORLD = 2200;
 
 export function projectPoint(point, focus, config, size) {
   const rx = Math.max(1, size.width / 2 - config.insetX);
