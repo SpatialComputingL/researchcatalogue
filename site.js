@@ -136,6 +136,14 @@
   navigationButton.before(navigationDropdown);
   navigationDropdown.append(navigationButton, contentsOverlay);
   navigationButton.textContent = "↓ CONTENT";
+  // The three toolbar dropdowns (CONTENT, LINKS, GUIDE) share one look: see "Unified dropdowns" in site.css.
+  contentsOverlay.classList.add("rc-dropdown");
+  if (!contentsOverlay.querySelector(":scope > .rc-dropdown-heading")) {
+    const contentsHeading = document.createElement("strong");
+    contentsHeading.className = "rc-dropdown-heading";
+    contentsHeading.textContent = "CONTENT LIST";
+    contentsOverlay.prepend(contentsHeading);
+  }
   const minimapButton = document.querySelector("#minimap-toolbar-button");
   const minimapPanel = document.querySelector("#minimap-panel");
   if (minimapButton) {
@@ -152,10 +160,10 @@
   externalLinksButton.setAttribute("aria-haspopup", "true");
   externalLinksButton.setAttribute("aria-expanded", "false");
   const externalLinksPanel = document.createElement("div");
-  externalLinksPanel.className = "external-links-panel";
+  externalLinksPanel.className = "external-links-panel rc-dropdown";
   externalLinksPanel.hidden = true;
   const externalLinksHeading = document.createElement("strong");
-  externalLinksHeading.className = "external-links-heading";
+  externalLinksHeading.className = "external-links-heading rc-dropdown-heading";
   externalLinksHeading.textContent = "EXTERNAL LINKS";
   const externalLinksList = document.createElement("ul");
   externalLinksList.className = "external-links-list";
@@ -229,10 +237,6 @@
   externalLinksButton.addEventListener("click", () => {
     externalLinksPanel.hidden = !externalLinksPanel.hidden;
     if (!externalLinksPanel.hidden) window.closeContents?.();
-    if (!externalLinksPanel.hidden && window.matchMedia("(max-width: 760px)").matches) {
-      // Open where the content list opens: under the CONTENT button
-      externalLinksPanel.style.left = `${navigationDropdown.getBoundingClientRect().left - externalLinksDropdown.getBoundingClientRect().left}px`;
-    }
     syncExternalLinksState();
   });
   // Opening CONTENT, NAVIGATION or LINKS closes the search panel
@@ -251,6 +255,45 @@
     syncExternalLinksState();
     externalLinksButton.focus();
   });
+  // Unified dropdowns: each one slides out from under the lowest bar above it (the toolbar on
+  // desktop, the map/text/node row on a phone), so its heading is partly tucked under that bar.
+  // Desktop: aligned with its own button. Phone: from the left screen edge.
+  const DROPDOWN_TUCK = 14;
+  // Phone: the heading shows the lower 55% of its capital height, whatever font the device uses.
+  const HEADING_VISIBLE = 0.55;
+  const measureContext = document.createElement("canvas").getContext("2d");
+  const headingTuck = (panel) => {
+    const heading = panel.querySelector(".rc-dropdown-heading");
+    if (!heading || !measureContext) return DROPDOWN_TUCK;
+    const style = getComputedStyle(heading);
+    measureContext.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+    const metrics = measureContext.measureText(heading.textContent || "H");
+    const capAscent = metrics.actualBoundingBoxAscent;
+    const ascent = metrics.fontBoundingBoxAscent;
+    const descent = metrics.fontBoundingBoxDescent;
+    if (!capAscent || !ascent) return DROPDOWN_TUCK;
+    const lineHeight = parseFloat(style.lineHeight) || ascent + descent;
+    const baseline = (lineHeight - (ascent + descent)) / 2 + ascent;
+    const lineTop = heading.offsetTop + parseFloat(style.paddingTop) + panel.clientTop;
+    return lineTop + baseline - capAscent * HEADING_VISIBLE;
+  };
+  const placeDropdown = (panel, anchor) => {
+    if (!panel || panel.hidden) return;
+    const phone = document.body.classList.contains("sp-mobile-panels");
+    const tabs = phone ? document.querySelector(".sp-panel-tabs") : null;
+    const tabsBottom = tabs && tabs.getClientRects().length ? tabs.getBoundingClientRect().bottom : 0;
+    const barBottom = Math.max(toolbar?.getBoundingClientRect().bottom || 0, tabsBottom);
+    const left = phone || !anchor ? 0 : Math.max(0, Math.round(anchor.getBoundingClientRect().left));
+    const tuck = phone ? headingTuck(panel) : DROPDOWN_TUCK;
+    panel.style.setProperty("--dd-top", `${Math.round((barBottom - tuck) * 2) / 2}px`);
+    panel.style.setProperty("--dd-left", `${left}px`);
+  };
+  window.__rcPlaceDropdown = placeDropdown;
+  for (const [panel, anchor] of [[contentsOverlay, navigationButton], [externalLinksPanel, externalLinksButton]]) {
+    new MutationObserver(() => requestAnimationFrame(() => placeDropdown(panel, anchor)))
+      .observe(panel, { attributes: true, attributeFilter: ["hidden"] });
+    window.addEventListener("resize", () => placeDropdown(panel, anchor));
+  }
   const minimapTitle = document.querySelector("#minimap-panel .minimap-header strong");
   if (minimapTitle) minimapTitle.textContent = "NAVIGATION";
   const minimapDragHandle = document.querySelector("#minimap-drag-handle");
