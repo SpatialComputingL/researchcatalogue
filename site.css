@@ -3316,3 +3316,31 @@ html body.sp-mobile-panels .rc-dropdown .tour-menu-item {
 html body.sp-mobile-panels .rc-dropdown .tour-menu-copy strong {
   font-size: 14px;
 }
+
+/* Card text never slides sideways: wide tables and long names wrap inside the card. */
+.node-content,
+.sp-card .node-content {
+  overflow-x: hidden !important;
+  overscroll-behavior-x: none;
+}
+
+.node-content table {
+  width: 100% !important;
+  table-layout: fixed !important;
+}
+
+.node-content th,
+.node-content td,
+.node-content code {
+  overflow-wrap: anywhere !important;
+}
+
+.node-content tr > :first-child {
+  min-width: 0;
+}
+
+.md-card-preview pre {
+  overflow-x: hidden;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

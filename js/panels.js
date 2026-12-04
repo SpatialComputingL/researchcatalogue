@@ -1179,8 +1179,19 @@ export function mountPanels(canvasApi = window.__catalogueCanvas) {
     const availableHeight = height - topBand - bottomBand - labelRoom * 2 - phoneMargin;
     const avail = width - 8 - peek * 2;
     const focusScale = Math.max(0.5, Math.min(1.3, Math.max(0.8, avail / READ_W)));
-    const focusW = Math.min(READ_W, avail / focusScale);
+    // Embedded pages (the 3D model) keep the shape they have on the canvas.
+    const fixedAspect = (id) => {
+      const card = panel.cardElements.get(id);
+      const node = graph.nodeOf(id);
+      if (!card || !node || !node.width || !node.height) return 0;
+      return card.querySelector("iframe, video, canvas") ? node.height / node.width : 0;
+    };
+    const focusAspect = fixedAspect(focus.id);
+    let focusW = Math.min(READ_W, avail / focusScale);
+    if (focusAspect && focusW * focusAspect * focusScale > availableHeight) focusW = availableHeight / focusScale / focusAspect;
     const natural = (id, w) => {
+      const aspect = fixedAspect(id);
+      if (aspect) return w * aspect;
       const card = panel.cardElements.get(id);
       const key = `${id}|${Math.round(w)}`;
       if (panel.naturalH.has(key)) return panel.naturalH.get(key);

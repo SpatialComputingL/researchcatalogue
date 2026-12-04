@@ -1628,6 +1628,12 @@
   });
   resizeObserver.observe(zoomViewport);
   window.canvasGroupChannels = groupChannels;
+  // A sideways trackpad swipe or a focused link must not slide a card's text out of view.
+  document.addEventListener("scroll", (event) => {
+    const target = event.target;
+    if (target instanceof Element && target.classList.contains("node-content") && target.scrollLeft) target.scrollLeft = 0;
+  }, { capture: true, passive: true });
+
   window.__catalogueCanvas = {
     canvas: zoomCanvas,
     viewport: zoomViewport,
