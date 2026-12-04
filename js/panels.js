@@ -778,7 +778,7 @@ export function mountPanels(canvasApi = window.__catalogueCanvas) {
     if (panel.level === 2) {
       visible = new Set(graph.nodes.map((node) => node.id));
     } else {
-      const neighbours = graph.neighbours(panel.focusId || "");
+      const neighbours = nodeNeighbours(panel.focusId || "");
       visible = new Set([panel.focusId, ...neighbours.in, ...neighbours.out].filter(Boolean));
     }
     panel.visibleIds = visible;
@@ -791,8 +791,9 @@ export function mountPanels(canvasApi = window.__catalogueCanvas) {
       if (panel.level === 3) card.style.setProperty("--group-border", node.color || "currentColor");
       const isModel = Boolean(node.element.querySelector(".model-preview-link, iframe"));
       if (isModel) {
-        // Live 3D only while this card is the focus; rebuild only when that changes
-        const live = isVisible && node.id === panel.focusId;
+        // Live 3D only in the node panel while this card is its focus; in the text panel it is
+        // always the still placeholder, so it does not stay live after you move on.
+        const live = panel.level === 3 && isVisible && node.id === panel.focusId;
         if (live !== (card.dataset.live === "1")) {
           card.dataset.live = live ? "1" : "";
           card.replaceChildren(cloneCardContent(node, live));
@@ -816,7 +817,7 @@ export function mountPanels(canvasApi = window.__catalogueCanvas) {
       from,
       to: point,
       start: performance.now(),
-      duration: Math.round(Math.min(1700, 750 + span / 5)),
+      duration: Math.round(Math.min(700, 320 + span / 12)),
       id,
       groupId,
       swapped: false,
@@ -892,21 +893,54 @@ export function mountPanels(canvasApi = window.__catalogueCanvas) {
     syncLayout();
   }
 
+  // The note each panel is on now: the map's centre, the text panel's centre, the node itself.
+  function noteOfLevel(level) {
+    if (level === 1) {
+      const point = canvasApi.getWorldPoint?.();
+      return point ? smallestDistance(graph.nodes, point) : null;
+    }
+    if (level === 2) return panel2Open ? smallestDistance(graph.nodes, panel2.focus) : null;
+    return panel3Open ? graph.nodeOf(panel3.focusId) : null;
+  }
+
   function selectLevel(level) {
+    // Phone: one panel at a time, and switching takes the note you are on along.
+    const phone = matchMedia("(max-width: 760px)").matches;
+    const note = phone && level !== activeLevel ? noteOfLevel(activeLevel) : null;
+    if (note && level === 2) {
+      if (!panel2Open) {
+        openText(cardCenter(note));
+        return;
+      }
+      activeLevel = 2;
+      activeProgress = TEXT_PROGRESS;
+      setFocus(panel2, cardCenter(note), note.id, note.groupId);
+      syncLayout();
+      return;
+    }
+    if (note && level === 3) {
+      if (!panel3Open) {
+        openNode(note);
+        return;
+      }
+      activeLevel = 3;
+      activeProgress = NODE_PROGRESS;
+      if (note.id !== panel3.focusId) setFocus(panel3, cardCenter(note), note.id, note.groupId);
+      syncLayout();
+      return;
+    }
     if (!isOpen(level)) {
       openPanel(level);
       return;
     }
-    {
-      // On a phone only one panel shows at a time; a hidden map has no size and loses its place.
-      const revealMap = level === 1 && activeLevel !== 1 && matchMedia("(max-width: 760px)").matches;
-      activeLevel = level;
-      activeProgress = level === 3 ? NODE_PROGRESS : level === 2 ? TEXT_PROGRESS : canvasApi.getProgress();
-      syncLayout();
-      if (revealMap) {
-        const target = panel3Open && panel3.focusId ? panel3.focus : panel2Open ? panel2.focus : null;
-        if (target) window.setTimeout(() => { if (activeLevel === 1) canvasApi.panToWorld?.(target.x, target.y, true); }, 60);
-      }
+    // On a phone only one panel shows at a time; a hidden map has no size and loses its place.
+    const revealMap = level === 1 && activeLevel !== 1 && phone;
+    activeLevel = level;
+    activeProgress = level === 3 ? NODE_PROGRESS : level === 2 ? TEXT_PROGRESS : canvasApi.getProgress();
+    syncLayout();
+    if (revealMap) {
+      const target = note ? cardCenter(note) : panel3Open && panel3.focusId ? panel3.focus : panel2Open ? panel2.focus : null;
+      if (target) window.setTimeout(() => { if (activeLevel === 1) canvasApi.panToWorld?.(target.x, target.y, true); }, 60);
     }
   }
 
@@ -917,7 +951,7 @@ export function mountPanels(canvasApi = window.__catalogueCanvas) {
         from: new Map(panel3.lastPlaces),
         leaving: new Set(panel3.visibleIds),
         start: performance.now(),
-        duration: 620,
+        duration: 360,
       };
     }
     setFocus(panel3, cardCenter(target), target.id, target.groupId);
@@ -970,7 +1004,7 @@ export function mountPanels(canvasApi = window.__catalogueCanvas) {
     syncLayout();
   }
 
-  const ARROWS = ["→", "↘", "↓", "↙", "←", "↖", "↑", "↗"];
+  const ARROWS = ["→", "↘\uFE0E", "↓", "↙\uFE0E", "←", "↖\uFE0E", "↑", "↗\uFE0E"];
 
   function labelFor(panel, key, color) {
     let label = panel.labels.get(key);
@@ -1152,12 +1186,23 @@ export function mountPanels(canvasApi = window.__catalogueCanvas) {
   const READ_W = 440;
   const NEIGHBOUR_W = 360;
 
+  // A note without connections (the 3D model) still gets neighbours: the other notes of its group,
+  // so the node panel is never a dead end.
+  function nodeNeighbours(id) {
+    const links = graph.neighbours(id || "");
+    if (links.in.length || links.out.length) return links;
+    const node = graph.nodeOf(id);
+    const siblings = node?.groupId ? graph.nodes.filter((item) => item.groupId === node.groupId && item.id !== id && item.element.classList.contains("file")).map((item) => item.id) : [];
+    return { in: [], out: siblings };
+  }
+
   function layoutNodePanel(panel) {
     const { width, height } = panel.size;
     const result = new Map();
     const focus = graph.nodeOf(panel.focusId);
     if (!focus) return result;
-    const links = graph.neighbours(focus.id);
+    const phone = onPhone();
+    const links = nodeNeighbours(focus.id);
     const ins = [...new Set(links.in)].filter((id) => id !== focus.id);
     const outs = [...new Set(links.out)].filter((id) => id !== focus.id && !ins.includes(id));
     const CAP = 3;
@@ -1168,29 +1213,21 @@ export function mountPanels(canvasApi = window.__catalogueCanvas) {
     const extras = [...ins.slice(CAP), ...outs.slice(CAP)];
     const sides = { left: [], right: [] };
     extras.forEach((id, index) => sides[index % 2 ? "right" : "left"].push(id));
-    const peek = extras.length ? Math.round(width * 0.12) : 0;
-    const band = Math.round(height * 0.22);
-    const topBand = rows[0].ids.length ? band : 0;
-    const bottomBand = rows[1].ids.length ? band : 0;
+    const peek = extras.length ? Math.round(width * (phone ? 0.1 : 0.12)) : 0;
+    const band = Math.round(height * (phone ? 0.2 : 0.22));
     const labelRoom = 22;
-    // On a phone the browser's own bottom bar can cover the lowest part of the panel, so the
-    // focused note stops well above the bottom edge and its text can be scrolled to the end.
-    const phoneMargin = onPhone() ? 96 : 0;
-    const availableHeight = height - topBand - bottomBand - labelRoom * 2 - phoneMargin;
-    const avail = width - 8 - peek * 2;
-    const focusScale = Math.max(0.5, Math.min(1.3, Math.max(0.8, avail / READ_W)));
-    // Embedded pages (the 3D model) keep the shape they have on the canvas.
-    const fixedAspect = (id) => {
+    // Phone: the notes sit close together as one stack in the middle of the panel; the browser's
+    // own bottom bar can cover the lowest part, so the stack keeps clear of the bottom edge.
+    const gap = phone ? 28 : labelRoom;
+    const bottomClear = phone ? 56 : 0;
+    const embedAspect = (id) => {
       const card = panel.cardElements.get(id);
       const node = graph.nodeOf(id);
       if (!card || !node || !node.width || !node.height) return 0;
-      return card.querySelector("iframe, video, canvas") ? node.height / node.width : 0;
+      return node.element.querySelector(".model-preview-link, iframe") ? node.height / node.width : 0;
     };
-    const focusAspect = fixedAspect(focus.id);
-    let focusW = Math.min(READ_W, avail / focusScale);
-    if (focusAspect && focusW * focusAspect * focusScale > availableHeight) focusW = availableHeight / focusScale / focusAspect;
     const natural = (id, w) => {
-      const aspect = fixedAspect(id);
+      const aspect = embedAspect(id);
       if (aspect) return w * aspect;
       const card = panel.cardElements.get(id);
       const key = `${id}|${Math.round(w)}`;
@@ -1204,9 +1241,49 @@ export function mountPanels(canvasApi = window.__catalogueCanvas) {
       if (h > 0) panel.naturalH.set(key, h);
       return h || graph.nodeOf(id).height;
     };
+    const rowPlaces = rows.map((row) => {
+      if (!row.ids.length) return { height: 0, items: [] };
+      const slot = (width - 16) / row.ids.length;
+      const scale = Math.min(phone ? 0.5 : 0.62, (slot - 12) / NEIGHBOUR_W);
+      const items = row.ids.filter((id) => graph.nodeOf(id)).map((id, index) => {
+        const clip = Math.min(natural(id, NEIGHBOUR_W), (band - labelRoom - 8) / scale);
+        return { id, index, scale, clip, shown: clip * scale, slot };
+      });
+      return { height: Math.max(0, ...items.map((item) => item.shown)), items, top: row.top, count: row.ids.length };
+    });
+    const [topRow, bottomRow] = rowPlaces;
+    const topSpace = topRow.height ? labelRoom + topRow.height + gap : labelRoom;
+    const bottomSpace = bottomRow.height ? gap + bottomRow.height + 8 : 8;
+    const availableHeight = Math.max(80, height - topSpace - bottomSpace - bottomClear);
+    const avail = width - 8 - peek * 2;
+    const focusAspect = embedAspect(focus.id);
+    let focusScale;
+    let focusW;
+    if (phone) {
+      const target = Math.min(avail, width * 0.86);
+      focusScale = Math.max(0.6, Math.min(1, target / READ_W));
+      focusW = Math.min(READ_W, target / focusScale);
+    } else {
+      focusScale = Math.max(0.5, Math.min(1.3, Math.max(0.8, avail / READ_W)));
+      focusW = Math.min(READ_W, avail / focusScale);
+    }
+    if (focusAspect && focusW * focusAspect * focusScale > availableHeight) focusW = availableHeight / focusScale / focusAspect;
     const focusH = Math.min(availableHeight / focusScale, natural(focus.id, focusW));
-    const focusTop = topBand + labelRoom + Math.max(0, (availableHeight - focusH * focusScale) / 2);
     const focusHeight = focusH * focusScale;
+    let focusTop;
+    let topRowTop;
+    let bottomRowTop;
+    if (phone) {
+      const stack = topSpace + focusHeight + bottomSpace;
+      const offset = Math.max(0, (height - bottomClear - stack) / 2);
+      topRowTop = offset + labelRoom;
+      focusTop = offset + topSpace;
+      bottomRowTop = focusTop + focusHeight + gap;
+    } else {
+      focusTop = topSpace + Math.max(0, (availableHeight - focusHeight) / 2);
+      topRowTop = labelRoom;
+      bottomRowTop = null;
+    }
     result.set(focus.id, {
       scale: focusScale,
       left: (width - focusW * focusScale) / 2,
@@ -1216,29 +1293,24 @@ export function mountPanels(canvasApi = window.__catalogueCanvas) {
       w: focusW * focusScale,
       h: focusHeight,
     });
-    for (const row of rows) {
-      if (!row.ids.length) continue;
-      const slot = (width - 16) / row.ids.length;
-      row.ids.forEach((id, index) => {
-        const node = graph.nodeOf(id);
-        if (!node) return;
-        const scale = Math.min(0.62, (slot - 12) / NEIGHBOUR_W);
-        const clip = Math.min(natural(id, NEIGHBOUR_W), (band - labelRoom - 8) / scale);
-        const shownHeight = clip * scale;
-        const top = row.top ? labelRoom : height - 8 - shownHeight;
-        const cardWidth = NEIGHBOUR_W * scale;
-        const overhang = row.ids.length > 1 ? (index === 0 ? -0.1 : index === row.ids.length - 1 ? 0.1 : 0) * cardWidth : 0;
-        result.set(id, {
-          scale,
-          left: 8 + slot * index + (slot - cardWidth) / 2 + overhang,
+    for (const row of rowPlaces) {
+      for (const item of row.items) {
+        const cardWidth = NEIGHBOUR_W * item.scale;
+        const overhang = row.count > 1 ? (item.index === 0 ? -0.1 : item.index === row.count - 1 ? 0.1 : 0) * cardWidth : 0;
+        const top = row.top
+          ? topRowTop + (phone ? row.height - item.shown : 0)
+          : bottomRowTop ?? height - 8 - item.shown;
+        result.set(item.id, {
+          scale: item.scale,
+          left: 8 + item.slot * item.index + (item.slot - cardWidth) / 2 + overhang,
           top,
-          clip,
+          clip: item.clip,
           clipW: NEIGHBOUR_W,
           w: cardWidth,
-          h: shownHeight,
+          h: item.shown,
           above: row.top,
         });
-      });
+      }
     }
     for (const [side, ids] of Object.entries(sides)) {
       if (!ids.length) continue;
@@ -1327,8 +1399,8 @@ export function mountPanels(canvasApi = window.__catalogueCanvas) {
       } else keepAnimating = true;
     }
     if (panel.inertia) {
-      panel.focus.x -= panel.inertia.x / panel.config.zoom;
-      panel.focus.y -= panel.inertia.y / panel.config.zoom;
+      panel.focus.x -= panel.inertia.x * (panel.inertia.gain || 1) / panel.config.zoom;
+      panel.focus.y -= panel.inertia.y * (panel.inertia.gain || 1) / panel.config.zoom;
       panel.inertia.x *= panel.inertia.decay || 0.92;
       panel.inertia.y *= panel.inertia.decay || 0.92;
       if (Math.hypot(panel.inertia.x, panel.inertia.y) < 0.15) {
@@ -1403,6 +1475,7 @@ export function mountPanels(canvasApi = window.__catalogueCanvas) {
         card.style.opacity = String(opacity);
         card.style.zIndex = isFocus ? "2" : "1";
         card.style.setProperty("--sp-read", "1");
+        card.style.setProperty("--sp-scale", String(place.scale || 1));
         continue;
       }
       const center = projectPoint(cardCenter(node), panel.focus, panel.config, panel.size);
@@ -1784,6 +1857,9 @@ export function mountPanels(canvasApi = window.__catalogueCanvas) {
   function beginDrag(event, panel) {
     if (event.button !== 0 || event.target.closest("a[href], button, iframe, audio, video")) return;
     if (panel.drag || panel.level === 3) return;
+    // Inside a note a drag scrolls that note (or does nothing); only the space between notes
+    // moves the world.
+    if (event.target.closest(".sp-card")) return;
     panel.drag = {
       pointerId: event.pointerId,
       x: event.clientX,
@@ -1819,8 +1895,11 @@ export function mountPanels(canvasApi = window.__catalogueCanvas) {
     drag.velocityY = dy;
     drag.lastMove = performance.now();
     drag.touch = event.pointerType === "touch";
-    panel.focus.x -= dx / panel.config.zoom;
-    panel.focus.y -= dy / panel.config.zoom;
+    // The sphere compresses movement near the centre to 1 / soft; this gain undoes that, so the
+    // text under the finger follows the finger.
+    const gain = panel.config.soft || 1;
+    panel.focus.x -= dx * gain / panel.config.zoom;
+    panel.focus.y -= dy * gain / panel.config.zoom;
     event.preventDefault();
     updateMapOverlay(false);
     scheduleRender();
@@ -1836,9 +1915,10 @@ export function mountPanels(canvasApi = window.__catalogueCanvas) {
       // Touch: a shorter, softer glide (no glide at all if the finger rested before lifting).
       // Trackpad and mouse keep the original feel.
       const rested = performance.now() - (drag.lastMove || 0) > 90;
+      const gain = panel.config.soft || 1;
       if (drag.touch && rested) panel.inertia = null;
-      else if (drag.touch) panel.inertia = { x: drag.velocityX * 0.7, y: drag.velocityY * 0.7, decay: 0.86 };
-      else panel.inertia = { x: drag.velocityX, y: drag.velocityY };
+      else if (drag.touch) panel.inertia = { x: drag.velocityX, y: drag.velocityY, decay: 0.9, gain };
+      else panel.inertia = { x: drag.velocityX, y: drag.velocityY, gain };
       scheduleRender();
     } else if (panel.level === 3) {
       const nearest = smallestDistance(
@@ -1861,6 +1941,18 @@ export function mountPanels(canvasApi = window.__catalogueCanvas) {
       if (!(event.target instanceof Element)) return;
       const link = event.target.closest("a[href]");
       const card = link?.closest(".sp-card[data-node-id]");
+      // A note's title in the text panel opens that note in the node panel.
+      if (card && panel.level === 2 && link.classList.contains("md-card-title-link")) {
+        if (Date.now() <= (window.__canvasSuppressClickUntil || 0)) return;
+        event.preventDefault();
+        event.stopPropagation();
+        const node = graph.nodeOf(card.dataset.nodeId);
+        if (!node) return;
+        if (panel3Open) {
+          turnToNode(node.id);
+        } else openNode(node);
+        return;
+      }
       if (!card || card.dataset.nodeId === panel.focusId) return;
       event.preventDefault();
       event.stopPropagation();
@@ -1899,6 +1991,19 @@ export function mountPanels(canvasApi = window.__catalogueCanvas) {
   window.addEventListener("click", (event) => {
     if (!(event.target instanceof Element) || !viewport.contains(event.target)) return;
     if (Date.now() <= (window.__canvasSuppressClickUntil || 0)) return;
+    // Map, with text readable: a note's title opens that note in the text panel.
+    const title = event.target.closest(".md-card-title-link");
+    const titleNode = title && graph.nodeOf(title.closest(".node[data-node-id]")?.dataset.nodeId);
+    if (titleNode && canvasApi.progress(canvasApi.getScale()) >= TEXT_PROGRESS) {
+      event.preventDefault();
+      event.stopPropagation();
+      if (panel2Open) {
+        animateFocus(panel2, cardCenter(titleNode), titleNode.id, titleNode.groupId);
+        activeLevel = 2;
+        syncLayout();
+      } else openText(cardCenter(titleNode));
+      return;
+    }
     if (event.target.closest("a[href], button, iframe, audio, video, input, textarea, .node-controls")) return;
     const element = event.target.closest(".node[data-node-id]");
     const node = element && graph.nodeOf(element.dataset.nodeId);

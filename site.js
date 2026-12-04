@@ -22,7 +22,7 @@
     previewUrl.searchParams.set("preview", "1");
     const openLink = modelLink.cloneNode(true);
     openLink.className = "model-preview-link";
-    openLink.textContent = "Open interactive model ↗";
+    openLink.textContent = "Open interactive model \u2197\uFE0E";
     openLink.href = customModelUrl.href;
     const startButton = document.createElement("button");
     startButton.type = "button";
@@ -260,22 +260,22 @@
   // Desktop: aligned with its own button. Phone: from the left screen edge.
   const DROPDOWN_TUCK = 14;
   // Phone: the heading shows the lower 55% of its capital height, whatever font the device uses.
-  const HEADING_VISIBLE = 0.55;
-  const measureContext = document.createElement("canvas").getContext("2d");
+  // Phone: the heading tucks under the menu bar with about 60% of its capitals still showing.
+  // The text's own box comes from a Range, so this holds for whatever font the phone uses.
+  const CAPS_VISIBLE = 0.6;
   const headingTuck = (panel) => {
     const heading = panel.querySelector(".rc-dropdown-heading");
-    if (!heading || !measureContext) return DROPDOWN_TUCK;
-    const style = getComputedStyle(heading);
-    measureContext.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
-    const metrics = measureContext.measureText(heading.textContent || "H");
-    const capAscent = metrics.actualBoundingBoxAscent;
-    const ascent = metrics.fontBoundingBoxAscent;
-    const descent = metrics.fontBoundingBoxDescent;
-    if (!capAscent || !ascent) return DROPDOWN_TUCK;
-    const lineHeight = parseFloat(style.lineHeight) || ascent + descent;
-    const baseline = (lineHeight - (ascent + descent)) / 2 + ascent;
-    const lineTop = heading.offsetTop + parseFloat(style.paddingTop) + panel.clientTop;
-    return lineTop + baseline - capAscent * HEADING_VISIBLE;
+    const text = heading?.firstChild;
+    if (!heading || !text) return DROPDOWN_TUCK;
+    const range = document.createRange();
+    range.selectNodeContents(heading);
+    const box = range.getBoundingClientRect();
+    const size = parseFloat(getComputedStyle(heading).fontSize) || 13;
+    if (!box.height) return DROPDOWN_TUCK;
+    const baseline = box.top + (box.height - size * 1.15) / 2 + size * 0.92;
+    const capTop = baseline - size * 0.72;
+    const hideTo = capTop + (baseline - capTop) * (1 - CAPS_VISIBLE);
+    return hideTo - panel.getBoundingClientRect().top;
   };
   const placeDropdown = (panel, anchor) => {
     if (!panel || panel.hidden) return;
@@ -1628,6 +1628,18 @@
   });
   resizeObserver.observe(zoomViewport);
   window.canvasGroupChannels = groupChannels;
+  // iPhones draw arrows such as ↗ and ↔ as colour emoji. A text-style selector after each one
+  // keeps them plain glyphs in the notes, labels and links.
+  const EMOJI_ARROWS = /([\u2194-\u2199\u21A9\u21AA\u2934\u2935\u25B6\u25C0\u27A1\u2B05-\u2B07])(?![\uFE0E\uFE0F])/g;
+  const plainArrows = (root) => {
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    for (let text = walker.nextNode(); text; text = walker.nextNode()) {
+      if (EMOJI_ARROWS.test(text.data)) text.data = text.data.replace(EMOJI_ARROWS, "$1\uFE0E");
+      EMOJI_ARROWS.lastIndex = 0;
+    }
+  };
+  plainArrows(document.body);
+
   // A sideways trackpad swipe or a focused link must not slide a card's text out of view.
   document.addEventListener("scroll", (event) => {
     const target = event.target;
@@ -1675,7 +1687,7 @@
       }
       const startLeft = zoomViewport.scrollLeft;
       const startTop = zoomViewport.scrollTop;
-      const duration = Math.min(700, 260 + distance * 0.35);
+      const duration = Math.min(450, 200 + distance * 0.25);
       const start = performance.now();
       const cancel = () => {
         if (panAnimationFrame) cancelAnimationFrame(panAnimationFrame);
@@ -1704,7 +1716,7 @@
     },
     frameCanvas: () => frameCanvas(),
   };
-  import("./js/panels.js")
+  import("./js/panels.js?v=86d78dc9")
     .then(({ mountPanels }) => mountPanels(window.__catalogueCanvas))
     .catch((error) => console.error("Could not initialize the guided reading panels.", error));
 

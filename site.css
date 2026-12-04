@@ -3344,3 +3344,25 @@ html body.sp-mobile-panels .rc-dropdown .tour-menu-copy strong {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+/* Node panel: a thin black line on the card, with the group colour as a band right around it. */
+.sp-panel-body[data-level="3"] .sp-card.is-sphere-neighbour,
+.sp-panel-body[data-level="3"] .sp-card.is-sphere-focus {
+  border: solid #000 !important;
+  border-width: calc(1px / var(--sp-scale, 1)) !important;
+  box-shadow: 0 0 0 calc(2px / var(--sp-scale, 1)) var(--group-border, currentColor);
+}
+
+.theme-night .sp-panel-body[data-level="3"] .sp-card.is-sphere-neighbour,
+.theme-night .sp-panel-body[data-level="3"] .sp-card.is-sphere-focus {
+  border-color: #fff !important;
+}
+
+/* Text panel: a drag inside a note scrolls the note; only the space between notes moves the world. */
+.sp-panel-body[data-level="2"] .sp-card,
+.sp-panel-body[data-level="2"] .sp-card .node-content {
+  touch-action: pan-y;
+}
+
+.sp-panel-slot { transition-duration: 0.26s; }
+.sp-divider { transition-duration: 0.26s; }
