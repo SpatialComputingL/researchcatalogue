@@ -1,11 +1,11 @@
-import { createGraph } from "./graph.js";
+import { createGraph } from "./graph.js?v=c8cf181c";
 import { groupPoints, panelConfig, projectPoint } from "./sphere.js?v=af29ac69";
 import { initializeTours } from "./tours.js";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 const TEXT_PROGRESS = 0.45;
 const NODE_PROGRESS = 0.8;
-const TEXT_CARD_WIDTH = 0.9;
+const TEXT_CARD_WIDTH = 0.95;
 
 function svgElement(name, attributes = {}) {
   const element = document.createElementNS(SVG_NS, name);
@@ -137,7 +137,7 @@ export function mountPanels(canvasApi = window.__catalogueCanvas) {
       const card = document.createElement("article");
       card.className = "sp-card";
       card.dataset.nodeId = node.id;
-      // Text panel: notes are 90% of their canvas width at the same type size, for more room
+      // Text panel: notes are 95% of their canvas width at the same type size, for more room
       // to drag between them.
       card.style.width = `${level === 2 ? node.width * TEXT_CARD_WIDTH : node.width}px`;
       card.style.height = `${node.height}px`;
@@ -1208,8 +1208,17 @@ export function mountPanels(canvasApi = window.__catalogueCanvas) {
     const links = graph.neighbours(id || "");
     if (links.in.length || links.out.length) return links;
     const node = graph.nodeOf(id);
-    const siblings = node?.groupId ? graph.nodes.filter((item) => item.groupId === node.groupId && item.id !== id && item.element.classList.contains("file")).map((item) => item.id) : [];
-    return { in: [], out: siblings };
+    const siblings = node?.groupId ? graph.nodes.filter((item) => item.groupId === node.groupId && item.id !== id && item.height > 120).map((item) => item.id) : [];
+    if (siblings.length || !node) return { in: [], out: siblings };
+    // No group either (a loose comment note): its three nearest notes.
+    const center = cardCenter(node);
+    const nearest = graph.nodes
+      .filter((item) => item.id !== id && item.height > 120)
+      .map((item) => ({ id: item.id, distance: Math.hypot(cardCenter(item).x - center.x, cardCenter(item).y - center.y) }))
+      .sort((a, b) => a.distance - b.distance)
+      .slice(0, 3)
+      .map((item) => item.id);
+    return { in: [], out: nearest };
   }
 
   function layoutNodePanel(panel) {
@@ -1857,12 +1866,10 @@ export function mountPanels(canvasApi = window.__catalogueCanvas) {
       panel.raisedId = node.id;
       scheduleRender();
     }
-    if (mobileQuery.matches && panel.level === 2) {
-      openNode(node);
-      return;
-    }
     if (node.id === panel.focusId) return;
-    if (panel.level === 3 || panel3Open) turnToNode(node.id);
+    // Phone, text panel: a tap on a note brings it to the middle; its title opens it in node.
+    const phoneText = mobileQuery.matches && panel.level === 2;
+    if (!phoneText && (panel.level === 3 || panel3Open)) turnToNode(node.id);
     else {
       animateFocus(panel2, cardCenter(node), node.id, node.groupId);
       activeLevel = 2;
@@ -1900,7 +1907,9 @@ export function mountPanels(canvasApi = window.__catalogueCanvas) {
     const dy = event.clientY - drag.lastY;
     drag.lastX = event.clientX;
     drag.lastY = event.clientY;
-    if (!drag.moved && Math.hypot(event.clientX - drag.x, event.clientY - drag.y) > 4) {
+    // A finger always trembles a little; it takes a bit more before a touch becomes a drag.
+    const threshold = event.pointerType === "touch" ? 8 : 4;
+    if (!drag.moved && Math.hypot(event.clientX - drag.x, event.clientY - drag.y) > threshold) {
       drag.moved = true;
       panel.body.classList.add("is-sphere-dragging");
       try {
@@ -1967,7 +1976,7 @@ export function mountPanels(canvasApi = window.__catalogueCanvas) {
       }
       const gain = panel.config.soft || 1;
       if (drag.touch && rested) panel.inertia = null;
-      else if (drag.touch) panel.inertia = { x: drag.velocityX, y: drag.velocityY, decay: 0.95, gain };
+      else if (drag.touch) panel.inertia = { x: drag.velocityX, y: drag.velocityY, decay: 0.935, gain };
       else panel.inertia = { x: drag.velocityX, y: drag.velocityY, gain };
       scheduleRender();
     } else if (panel.level === 3) {
@@ -1991,9 +2000,14 @@ export function mountPanels(canvasApi = window.__catalogueCanvas) {
       if (!(event.target instanceof Element)) return;
       const link = event.target.closest("a[href]");
       const card = link?.closest(".sp-card[data-node-id]");
+      // A drag that started on a link never follows that link when the finger lifts.
+      if (link && Date.now() <= (window.__canvasSuppressClickUntil || 0)) {
+        event.preventDefault();
+        event.stopPropagation();
+        return;
+      }
       // A note's title in the text panel opens that note in the node panel.
       if (card && panel.level === 2 && link.classList.contains("md-card-title-link")) {
-        if (Date.now() <= (window.__canvasSuppressClickUntil || 0)) return;
         event.preventDefault();
         event.stopPropagation();
         const node = graph.nodeOf(card.dataset.nodeId);

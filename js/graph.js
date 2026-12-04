@@ -90,7 +90,7 @@ export function createGraph(canvas = document.querySelector("#canvas"), resolveL
     const group = groups
       .filter((candidate) => containsCenter(candidate, node))
       .sort((a, b) => a.width * a.height - b.width * b.height)[0] || null;
-    return { ...node, groupId: group?.id || null, group, color: group?.color || "currentColor" };
+    return { ...node, groupId: group?.id || null, group, color: group?.color || colorOf(element) };
   });
   const nodeById = new Map(cards.map((node) => [node.id, node]));
   const edges = readEdges().filter((edge) => nodeById.has(edge.fromId) && nodeById.has(edge.toId));

@@ -3377,10 +3377,9 @@ html body.sp-mobile-panels .rc-dropdown .tour-menu-copy strong {
   width: 100%;
 }
 
-/* The map / text / node row stays above the menus that tuck under it. */
-.sp-mobile-panels .sp-panel-tabs {
-  z-index: 1100;
-  transform: translateZ(0);
+/* Phone: the menu bar and its menus lie over the map / text / node row. */
+body.sp-mobile-panels .toolbar {
+  z-index: 1150 !important;
 }
 
 .sp-panel-slot { transition-duration: 0.26s; }

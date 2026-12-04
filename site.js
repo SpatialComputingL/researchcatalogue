@@ -280,9 +280,8 @@
   const placeDropdown = (panel, anchor) => {
     if (!panel || panel.hidden) return;
     const phone = document.body.classList.contains("sp-mobile-panels");
-    const tabs = phone ? document.querySelector(".sp-panel-tabs") : null;
-    const tabsBottom = tabs && tabs.getClientRects().length ? tabs.getBoundingClientRect().bottom : 0;
-    const barBottom = Math.max(toolbar?.getBoundingClientRect().bottom || 0, tabsBottom);
+    // Menus hang from the menu bar itself; on a phone they lie over the map / text / node row.
+    const barBottom = toolbar?.getBoundingClientRect().bottom || 0;
     const left = phone || !anchor ? 0 : Math.max(0, Math.round(anchor.getBoundingClientRect().left));
     const tuck = phone ? headingTuck(panel) : DROPDOWN_TUCK;
     panel.style.setProperty("--dd-top", `${Math.round((barBottom - tuck) * 2) / 2}px`);
@@ -1716,7 +1715,7 @@
     },
     frameCanvas: () => frameCanvas(),
   };
-  import("./js/panels.js?v=3ff4d30d")
+  import("./js/panels.js?v=8bfd753d")
     .then(({ mountPanels }) => mountPanels(window.__catalogueCanvas))
     .catch((error) => console.error("Could not initialize the guided reading panels.", error));
 
