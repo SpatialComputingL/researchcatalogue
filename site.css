@@ -3168,3 +3168,10 @@ body.sp-mobile-panels .toolbar {
   right: auto !important;
   max-width: 100% !important;
 }
+
+/* "stay in map" is underlined while it is active */
+.sp-panel-action.is-stay { text-decoration: underline; text-underline-offset: 3px; }
+
+/* Zoomed out: the globe and @ symbols of the model and comment notes stay visible */
+body.rc-lod #canvas .node > .overview-node-icon,
+body.rc-lod #canvas .node > .overview-node-icon * { visibility: visible !important; }

@@ -731,6 +731,9 @@
         background.setAttribute("transform", transform);
       }
     }
+    // During a two-finger pinch the detail classes wait until the fingers lift: switching them
+    // mid-gesture repaints every note at once, which made iPhone Safari drop to a black screen.
+    if (window.__rcPinching) return;
     const overview = scale <= 0.2;
     if (document.body.classList.contains("canvas-overview") !== overview) {
       document.body.classList.toggle("canvas-overview", overview);
@@ -827,7 +830,7 @@
     if (duration === 0) renderFrame(startTime);
     else zoomAnimationFrame = requestAnimationFrame(renderFrame);
   };
-  window.zoomBy = (factor, anchor, immediate = false, preserveFit = false) => {
+  window.zoomBy = (factor, anchor, immediate = false, preserveFit = false, exact = false) => {
     if (!preserveFit) fitToViewport = false;
     const rect = zoomCanvas.getBoundingClientRect();
     const viewportRect = zoomViewport.getBoundingClientRect();
@@ -849,7 +852,7 @@
     // overview limit, the zoom anchor blends from the pointer to the map's centre, so the full map
     // ends centred without a jump at the end.
     let blend = 0;
-    if (factor < 1) {
+    if (factor < 1 && !exact) {
       const span = Math.log(2.5);
       blend = Math.max(0, Math.min(1, 1 - Math.log(nextScale / limits.minScale) / span));
       blend = blend * blend * (3 - 2 * blend);
@@ -984,11 +987,16 @@
     x: (touches[0].clientX + touches[1].clientX) / 2,
     y: (touches[0].clientY + touches[1].clientY) / 2,
   });
+  // Two-finger pinch on a phone: zoom around the point between the fingers, move with them, and
+  // when they lift, ease the nearest note or group to the centre (gently magnetic).
+  pendingPinch.pan = { x: 0, y: 0 };
   zoomViewport.addEventListener("touchstart", (event) => {
     if (event.touches.length < 2) return;
     event.preventDefault();
+    window.__rcPinching = true;
     activeCanvasPinch = {
       distance: touchDistance(event.touches),
+      mid: touchMidpoint(event.touches),
     };
   }, { passive: false });
   zoomViewport.addEventListener("touchmove", (event) => {
@@ -998,22 +1006,52 @@
     }
     event.preventDefault();
     const distance = touchDistance(event.touches);
-    pendingPinch.anchor = touchMidpoint(event.touches);
+    const mid = touchMidpoint(event.touches);
+    pendingPinch.anchor = mid;
     if (activeCanvasPinch && activeCanvasPinch.distance > 0 && distance > 0) {
       pendingPinch.factor *= distance / activeCanvasPinch.distance;
+      pendingPinch.pan.x += mid.x - activeCanvasPinch.mid.x;
+      pendingPinch.pan.y += mid.y - activeCanvasPinch.mid.y;
       if (!pendingPinch.frame) {
         pendingPinch.frame = requestAnimationFrame(() => {
-          const { factor, anchor } = pendingPinch;
+          const { factor, anchor, pan } = pendingPinch;
           pendingPinch.frame = 0;
           pendingPinch.factor = 1;
-          window.zoomBy(factor, anchor, true);
+          pendingPinch.pan = { x: 0, y: 0 };
+          zoomViewport.scrollLeft -= pan.x;
+          zoomViewport.scrollTop -= pan.y;
+          if (Math.abs(factor - 1) > 0.001) window.zoomBy(factor, anchor, true, false, true);
         });
       }
     }
-    activeCanvasPinch = { distance };
+    activeCanvasPinch = { distance, mid };
   }, { passive: false });
+  const settleAfterPinch = () => {
+    const api = window.__catalogueCanvas;
+    const centre = api?.getWorldPoint?.();
+    if (!centre || !Number.isFinite(centre.x)) return;
+    const scale = readCanvasScale();
+    const reach = Math.min(zoomViewport.clientWidth, zoomViewport.clientHeight) * 0.3 / Math.max(scale, 0.001);
+    let best = null;
+    for (const node of zoomCanvas.querySelectorAll(".node[data-canvas-left]")) {
+      const x = Number(node.dataset.canvasLeft) + Number(node.dataset.canvasWidth) / 2;
+      const y = Number(node.dataset.canvasTop) + Number(node.dataset.canvasHeight) / 2;
+      const d = Math.hypot(x - centre.x, y - centre.y);
+      if (d < reach && (!best || d < best.d)) best = { x, y, d };
+    }
+    if (best) api.panToWorld?.(best.x, best.y);
+  };
   const endCanvasPinch = (event) => {
-    if (event.touches.length < 2) activeCanvasPinch = null;
+    if (event.touches.length >= 2) return;
+    const wasPinching = window.__rcPinching;
+    activeCanvasPinch = null;
+    if (!wasPinching || event.touches.length) {
+      if (!event.touches.length) window.__rcPinching = false;
+      return;
+    }
+    window.__rcPinching = false;
+    setRenderedScale(readCanvasScale());
+    settleAfterPinch();
   };
   zoomViewport.addEventListener("touchend", endCanvasPinch, { passive: true });
   zoomViewport.addEventListener("touchcancel", endCanvasPinch, { passive: true });
@@ -1473,6 +1511,8 @@
   }
   let previousViewportWidth = zoomViewport.getBoundingClientRect().width;
   let previousViewportHeight = zoomViewport.getBoundingClientRect().height;
+  let previousWindowSize = `${window.innerWidth}x${window.innerHeight}`;
+  let panelsWereOpen = false;
   const resizeObserver = new ResizeObserver(() => {
     const viewportRect = zoomViewport.getBoundingClientRect();
     const nextWidth = viewportRect.width;
@@ -1483,7 +1523,24 @@
     const heightRatio = nextHeight / Math.max(1, previousViewportHeight);
     previousViewportWidth = nextWidth;
     previousViewportHeight = nextHeight;
+    const windowSize = `${window.innerWidth}x${window.innerHeight}`;
+    const windowResized = windowSize !== previousWindowSize;
+    previousWindowSize = windowSize;
     if (widthRatio === 1 && heightRatio === 1) return;
+    // The map column itself changed (panels opening, closing, a divider drag, a click that widens
+    // another panel): the map stays where it is, unscaled, and the panel edge moves over it like a
+    // curtain. Only a real window resize refits or rescales the map.
+    const panelsOpen = document.body.classList.contains("sp-panels-open");
+    const panelChange = panelsOpen || panelsWereOpen;
+    panelsWereOpen = panelsOpen;
+    if (!windowResized && panelChange && !document.body.classList.contains("sp-mobile-panels")) {
+      const before = zoomCanvas.getBoundingClientRect();
+      updateCanvasExtent(targetScale);
+      const after = zoomCanvas.getBoundingClientRect();
+      zoomViewport.scrollLeft += after.left - before.left;
+      zoomViewport.scrollTop += after.top - before.top;
+      return;
+    }
     updateCanvasExtent(targetScale);
     if (focusedNode) {
       const bounds = {

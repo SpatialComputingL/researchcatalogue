@@ -17,6 +17,27 @@ function cloneCardContent(node, keepIframe) {
   const content = source?.cloneNode(true) || document.createElement("div");
   content.removeAttribute("id");
   content.querySelectorAll("[id]").forEach((element) => element.removeAttribute("id"));
+  // The lab model card: a live, orbitable 3D frame only when the card is in focus; otherwise
+  // the grid placeholder. The map's own copy may hold a start button or no frame at all.
+  const modelLink = content.querySelector(".model-preview-link");
+  if (modelLink) {
+    content.querySelectorAll(".model-preview-start, iframe, .model-preview-placeholder").forEach((element) => element.remove());
+    if (keepIframe) {
+      const url = new URL(modelLink.getAttribute("href"), document.baseURI);
+      url.searchParams.set("preview", "1");
+      const frame = document.createElement("iframe");
+      frame.className = "model-preview-frame";
+      frame.title = "Orbitable Spatial Computing Lab 3D model";
+      frame.src = url.href;
+      content.append(frame);
+    } else {
+      const placeholder = document.createElement("div");
+      placeholder.className = "model-preview-frame model-preview-placeholder";
+      placeholder.textContent = "Interactive 3D model";
+      content.append(placeholder);
+    }
+    return content;
+  }
   content.querySelectorAll("iframe").forEach((frame) => {
     if (keepIframe) return;
     const placeholder = document.createElement("div");
@@ -482,6 +503,7 @@ export function mountPanels(canvasApi = window.__catalogueCanvas) {
           scheduleMapTabs();
         });
         toggle.setAttribute("aria-pressed", String(autoOpen));
+        toggle.classList.toggle("is-stay", !autoOpen);
       }
       if (!isOpen(level)) continue;
       if (level === open[open.length - 1]) {
@@ -495,7 +517,7 @@ export function mountPanels(canvasApi = window.__catalogueCanvas) {
     }
   }
 
-  const MIN_FRACTION = 0.08;
+  const MIN_FRACTION = 0.03;
   const defaults = { 2: [0.36], 3: [0.26, 0.33] };
   const savedWidths = (() => {
     try { return JSON.parse(localStorage.getItem("rc-panel-widths") || "null"); } catch { return null; }
@@ -555,9 +577,34 @@ export function mountPanels(canvasApi = window.__catalogueCanvas) {
     const open = visibleLevels();
     if (level === 1 || !open.includes(level) || open.length < 2) return;
     emphasis = level;
-    if (open.length === 3) widths[3] = level === 2 ? [0.25, 0.5] : [0.25, 0.25];
-    else if (open[0] === 1) widths[2] = [0.3];
-    else widths[2] = [level === 2 ? 0.6 : 0.4];
+    // The clicked panel gets at least half the width; one that is already wider keeps its width.
+    // The map keeps its width (its edge only moves when it has to give way); the other side panel
+    // takes what is left.
+    const count = open.length;
+    const list = widths[count] || [];
+    const fractions = open.map((_, i) => i < count - 1 ? list[i] : 1 - list.reduce((a, b) => a + b, 0));
+    const index = open.indexOf(level);
+    if (fractions[index] < 0.5) {
+      const mapIndex = open.indexOf(1);
+      const next = [...fractions];
+      next[index] = 0.5;
+      const rest = open.map((_, i) => i).filter((i) => i !== index);
+      const sideRest = rest.filter((i) => i !== mapIndex);
+      if (mapIndex !== -1 && sideRest.length) {
+        // Map stays; the other side panel absorbs the change (the map only gives way if needed)
+        const room = 1 - 0.5 - next[mapIndex];
+        if (room >= MIN_FRACTION) next[sideRest[0]] = room;
+        else {
+          next[sideRest[0]] = MIN_FRACTION;
+          next[mapIndex] = 1 - 0.5 - MIN_FRACTION;
+        }
+      } else {
+        const others = rest.reduce((sum, i) => sum + fractions[i], 0) || 1;
+        for (const i of rest) next[i] = Math.max(MIN_FRACTION, fractions[i] / others * 0.5);
+      }
+      const total = next.reduce((a, b) => a + b, 0);
+      widths[count] = next.slice(0, -1).map((value) => value / total);
+    }
     applyWidths();
     updateMapOverlay();
     scheduleRender();
@@ -742,16 +789,17 @@ export function mountPanels(canvasApi = window.__catalogueCanvas) {
       card.classList.toggle("is-sphere-focus", isVisible && node.id === panel.focusId);
       card.classList.toggle("is-sphere-neighbour", isVisible && panel.level === 3 && node.id !== panel.focusId);
       if (panel.level === 3) card.style.setProperty("--group-border", node.color || "currentColor");
-      if (isVisible && panel.level === 3 && node.id === panel.focusId) {
-        const content = cloneCardContent(node, true);
-        card.replaceChildren(content);
-      }
-      if (panel.level === 2 && node.element.querySelector("iframe")) {
+      const isModel = Boolean(node.element.querySelector(".model-preview-link, iframe"));
+      if (isModel) {
+        // Live 3D only while this card is the focus; rebuild only when that changes
         const live = isVisible && node.id === panel.focusId;
         if (live !== (card.dataset.live === "1")) {
           card.dataset.live = live ? "1" : "";
           card.replaceChildren(cloneCardContent(node, live));
         }
+      } else if (isVisible && panel.level === 3 && node.id === panel.focusId) {
+        const content = cloneCardContent(node, true);
+        card.replaceChildren(content);
       }
     }
   }
@@ -1125,7 +1173,10 @@ export function mountPanels(canvasApi = window.__catalogueCanvas) {
     const topBand = rows[0].ids.length ? band : 0;
     const bottomBand = rows[1].ids.length ? band : 0;
     const labelRoom = 22;
-    const availableHeight = height - topBand - bottomBand - labelRoom * 2;
+    // On a phone the browser's own bottom bar can cover the lowest part of the panel, so the
+    // focused note stops well above the bottom edge and its text can be scrolled to the end.
+    const phoneMargin = onPhone() ? 96 : 0;
+    const availableHeight = height - topBand - bottomBand - labelRoom * 2 - phoneMargin;
     const avail = width - 8 - peek * 2;
     const focusScale = Math.max(0.5, Math.min(1.3, Math.max(0.8, avail / READ_W)));
     const focusW = Math.min(READ_W, avail / focusScale);
@@ -1267,8 +1318,8 @@ export function mountPanels(canvasApi = window.__catalogueCanvas) {
     if (panel.inertia) {
       panel.focus.x -= panel.inertia.x / panel.config.zoom;
       panel.focus.y -= panel.inertia.y / panel.config.zoom;
-      panel.inertia.x *= 0.92;
-      panel.inertia.y *= 0.92;
+      panel.inertia.x *= panel.inertia.decay || 0.92;
+      panel.inertia.y *= panel.inertia.decay || 0.92;
       if (Math.hypot(panel.inertia.x, panel.inertia.y) < 0.15) {
         panel.inertia = null;
         if (panel.level === 3) {
@@ -1755,6 +1806,8 @@ export function mountPanels(canvasApi = window.__catalogueCanvas) {
     if (!drag.moved) return;
     drag.velocityX = dx;
     drag.velocityY = dy;
+    drag.lastMove = performance.now();
+    drag.touch = event.pointerType === "touch";
     panel.focus.x -= dx / panel.config.zoom;
     panel.focus.y -= dy / panel.config.zoom;
     event.preventDefault();
@@ -1769,7 +1822,12 @@ export function mountPanels(canvasApi = window.__catalogueCanvas) {
     panel.body.classList.remove("is-sphere-dragging");
     if (drag.moved) {
       window.__canvasSuppressClickUntil = Date.now() + 350;
-      panel.inertia = { x: drag.velocityX, y: drag.velocityY };
+      // Touch: a shorter, softer glide (no glide at all if the finger rested before lifting).
+      // Trackpad and mouse keep the original feel.
+      const rested = performance.now() - (drag.lastMove || 0) > 90;
+      if (drag.touch && rested) panel.inertia = null;
+      else if (drag.touch) panel.inertia = { x: drag.velocityX * 0.7, y: drag.velocityY * 0.7, decay: 0.86 };
+      else panel.inertia = { x: drag.velocityX, y: drag.velocityY };
       scheduleRender();
     } else if (panel.level === 3) {
       const nearest = smallestDistance(
@@ -1786,6 +1844,17 @@ export function mountPanels(canvasApi = window.__catalogueCanvas) {
     panel.body.addEventListener("pointerup", (event) => endDrag(event, panel));
     panel.body.addEventListener("pointercancel", (event) => endDrag(event, panel));
     panel.body.addEventListener("click", (event) => handleCardClick(event, panel));
+    // A link only works in the focused note. A tap on a link in any other card selects that card
+    // instead, so a link is never opened by accident while moving around.
+    panel.body.addEventListener("click", (event) => {
+      if (!(event.target instanceof Element)) return;
+      const link = event.target.closest("a[href]");
+      const card = link?.closest(".sp-card[data-node-id]");
+      if (!card || card.dataset.nodeId === panel.focusId) return;
+      event.preventDefault();
+      event.stopPropagation();
+      handleCardClick({ target: card }, panel);
+    }, true);
     panel.body.addEventListener("keydown", (event) => {
       if (!["Enter", " "].includes(event.key) || !(event.target instanceof Element)) return;
       const card = event.target.closest(".sp-card[data-node-id]");
@@ -1825,6 +1894,12 @@ export function mountPanels(canvasApi = window.__catalogueCanvas) {
     if (!node) return;
     event.preventDefault();
     event.stopPropagation();
+    // Stay in map (and always on a phone): move to the note in the map, open no panels
+    if (!autoPanels()) {
+      const point = cardCenter(node);
+      canvasApi.panToWorld?.(point.x, point.y);
+      return;
+    }
     showNodeEverywhere(node);
   }, true);
 
