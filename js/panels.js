@@ -2246,6 +2246,67 @@ export function mountPanels(canvasApi = window.__catalogueCanvas) {
   if (toolbarElement) new ResizeObserver(syncToolbarOffset).observe(toolbarElement);
   mobileQuery.addEventListener("change", syncToolbarOffset);
   syncToolbarOffset();
+  // Text size for phones and tablets: a small and a large A. Scales the text in the text and
+  // node panels (the map has its own zoom). Remembered on this device.
+  const TEXT_SIZES = [0.85, 1, 1.15, 1.3, 1.5];
+  const textSize = document.createElement("div");
+  textSize.className = "rc-text-size";
+  textSize.setAttribute("role", "group");
+  textSize.setAttribute("aria-label", "Text size");
+  const smallerText = document.createElement("button");
+  smallerText.type = "button";
+  smallerText.className = "rc-text-size-smaller";
+  smallerText.textContent = "A";
+  smallerText.setAttribute("aria-label", "Smaller text");
+  const largerText = document.createElement("button");
+  largerText.type = "button";
+  largerText.className = "rc-text-size-larger";
+  largerText.textContent = "A";
+  largerText.setAttribute("aria-label", "Larger text");
+  textSize.append(smallerText, largerText);
+  let textStep = Math.max(0, TEXT_SIZES.indexOf(Number(localStorage.getItem("rc-text-size")) || 1));
+  function applyTextSize() {
+    const value = TEXT_SIZES[textStep];
+    document.documentElement.style.setProperty("--rc-text-scale", String(value));
+    smallerText.disabled = textStep === 0;
+    largerText.disabled = textStep === TEXT_SIZES.length - 1;
+    try {
+      localStorage.setItem("rc-text-size", String(value));
+    } catch (error) {
+      if (!(error instanceof DOMException)) throw error;
+    }
+    // Card heights in the node panel follow their text, so measure again.
+    panel2.naturalH.clear();
+    panel3.naturalH.clear();
+    scheduleRender();
+  }
+  smallerText.addEventListener("click", () => { textStep = Math.max(0, textStep - 1); applyTextSize(); });
+  largerText.addEventListener("click", () => { textStep = Math.min(TEXT_SIZES.length - 1, textStep + 1); applyTextSize(); });
+  const touchDevice = matchMedia("(pointer: coarse)");
+  // Phone: in the free space right of the menu bar, small A at the title row and large A at the
+  // menu row. Tablet: at the end of the menu bar.
+  function placeTextSize() {
+    const show = mobileQuery.matches || touchDevice.matches;
+    textSize.hidden = !show;
+    if (!show || !toolbarElement) return;
+    if (mobileQuery.matches) {
+      if (textSize.parentElement !== document.body) document.body.append(textSize);
+      const rect = toolbarElement.getBoundingClientRect();
+      textSize.style.left = `${Math.round(rect.right)}px`;
+      textSize.style.height = `${Math.round(rect.height)}px`;
+    } else {
+      textSize.style.left = "";
+      textSize.style.height = "";
+      if (textSize.parentElement !== toolbarElement) toolbarElement.append(textSize);
+    }
+  }
+  if (toolbarElement) new ResizeObserver(placeTextSize).observe(toolbarElement);
+  mobileQuery.addEventListener("change", placeTextSize);
+  touchDevice.addEventListener("change", placeTextSize);
+  window.addEventListener("resize", placeTextSize);
+  placeTextSize();
+  applyTextSize();
+
   function routeToUrlState(id, stop, tour) {
     routeState = id
       ? { ...(routeState || {}), id, stop, tour, progress: routeState?.progress || 0 }

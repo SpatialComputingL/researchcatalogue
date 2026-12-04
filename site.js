@@ -1715,7 +1715,7 @@
     },
     frameCanvas: () => frameCanvas(),
   };
-  import("./js/panels.js?v=74710118")
+  import("./js/panels.js?v=a352f27a")
     .then(({ mountPanels }) => mountPanels(window.__catalogueCanvas))
     .catch((error) => console.error("Could not initialize the guided reading panels.", error));
 
