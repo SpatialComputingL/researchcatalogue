@@ -1,10 +1,11 @@
 import { createGraph } from "./graph.js";
-import { groupPoints, panelConfig, projectPoint } from "./sphere.js";
+import { groupPoints, panelConfig, projectPoint } from "./sphere.js?v=af29ac69";
 import { initializeTours } from "./tours.js";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 const TEXT_PROGRESS = 0.45;
 const NODE_PROGRESS = 0.8;
+const TEXT_CARD_WIDTH = 0.9;
 
 function svgElement(name, attributes = {}) {
   const element = document.createElementNS(SVG_NS, name);
@@ -136,7 +137,9 @@ export function mountPanels(canvasApi = window.__catalogueCanvas) {
       const card = document.createElement("article");
       card.className = "sp-card";
       card.dataset.nodeId = node.id;
-      card.style.width = `${node.width}px`;
+      // Text panel: notes are 90% of their canvas width at the same type size, for more room
+      // to drag between them.
+      card.style.width = `${level === 2 ? node.width * TEXT_CARD_WIDTH : node.width}px`;
       card.style.height = `${node.height}px`;
       card.style.setProperty("--sp-group-color", node.color);
       card.tabIndex = 0;
@@ -202,7 +205,7 @@ export function mountPanels(canvasApi = window.__catalogueCanvas) {
     const panel = panels.get(level);
     const resizeObserver = new ResizeObserver(() => {
       const rect = panel.body.getBoundingClientRect();
-      const gutter = matchMedia("(max-width: 760px)").matches ? 22 : 0;
+      const gutter = 0;
       panel.size = { width: Math.max(0, rect.width - gutter), height: rect.height };
       panel.config = panelConfig(level, rect.width, rect.height);
       if (level === 2) panel.config.wrap = worldWrap();
@@ -1149,6 +1152,14 @@ export function mountPanels(canvasApi = window.__catalogueCanvas) {
     };
     if (panel.level === 2) {
       const cull = panel.config.cull;
+      const focusNode = graph.nodeOf(panel.focusId);
+      const focusPlace = focusNode && projected.get(focusNode.id);
+      const focusBox = focusPlace ? {
+        left: focusPlace.left,
+        top: focusPlace.top,
+        right: focusPlace.left + focusNode.width * TEXT_CARD_WIDTH * focusPlace.scale,
+        bottom: focusPlace.top + focusNode.height * focusPlace.scale,
+      } : null;
       for (const group of graph.groups) {
         const center = projectPoint(groupCenter(group), panel.focus, panel.config, panel.size);
         const points = groupPoints(group).map((point) => projectPoint(point, panel.focus, panel.config, panel.size));
@@ -1157,8 +1168,13 @@ export function mountPanels(canvasApi = window.__catalogueCanvas) {
         const top = Math.min(...points.map((point) => point.y));
         const bottom = Math.max(...points.map((point) => point.y));
         const inView = center.distance <= cull + 9 && right > 0 && left < width && bottom > 0 && top < height;
-        if (inView) {
-          show(`g:${group.id}`, group.color, group.title, Math.max(8, Math.min(width - 60, left + 6)), Math.max(16, Math.min(height - 8, top - 6)));
+        const labelX = Math.max(8, Math.min(width - 60, left + 6));
+        const labelY = Math.max(16, Math.min(height - 8, top - 6));
+        // A group name never lies over the text of the note in focus.
+        const overFocus = focusBox && labelX > focusBox.left - 4 && labelX < focusBox.right
+          && labelY > focusBox.top - 2 && labelY < focusBox.bottom + 14;
+        if (inView && !overFocus) {
+          show(`g:${group.id}`, group.color, group.title, labelX, labelY);
           const groupLabel = panel.labels.get(`g:${group.id}`);
           groupLabel.classList.add("is-clickable");
           groupLabel.dataset.groupId = group.id;
@@ -1488,7 +1504,7 @@ export function mountPanels(canvasApi = window.__catalogueCanvas) {
         (panel.size.height - 24) / node.height,
       );
       const scale = isFocus ? Math.max(0.1, Math.min(center.scale, focusScale)) : center.scale;
-      const left = center.x - node.width * scale / 2;
+      const left = center.x - node.width * TEXT_CARD_WIDTH * scale / 2;
       const top = center.y - node.height * scale / 2;
       projected.set(node.id, { ...center, scale, left, top });
       card.style.transform = `translate3d(${left}px, ${top}px, 0) scale(${scale})`;
@@ -1855,12 +1871,15 @@ export function mountPanels(canvasApi = window.__catalogueCanvas) {
   }
 
   function beginDrag(event, panel) {
-    if (event.button !== 0 || event.target.closest("a[href], button, iframe, audio, video")) return;
+    if (event.button !== 0 || event.target.closest("button, iframe, audio, video")) return;
+    // A finger may start a drag on a link (a tap still follows it); a mouse would drag the link.
+    if (event.pointerType !== "touch" && event.target.closest("a[href]")) return;
     if (panel.drag || panel.level === 3) return;
-    // Inside a note a drag scrolls that note (or does nothing); only the space between notes
-    // moves the world.
-    if (event.target.closest(".sp-card")) return;
     panel.drag = {
+      // A drag that starts in a note's text scrolls that text when it goes up or down and the
+      // text can scroll that way; any other drag (sideways, empty space, a short note) moves the world.
+      content: event.target.closest(".sp-card .node-content"),
+      mode: null,
       pointerId: event.pointerId,
       x: event.clientX,
       y: event.clientY,
@@ -1891,10 +1910,24 @@ export function mountPanels(canvasApi = window.__catalogueCanvas) {
       }
     }
     if (!drag.moved) return;
+    if (!drag.mode) {
+      const totalX = event.clientX - drag.x;
+      const totalY = event.clientY - drag.y;
+      const content = drag.content;
+      const canScroll = content && Math.abs(totalY) > Math.abs(totalX) && (totalY > 0
+        ? content.scrollTop > 0
+        : content.scrollTop + content.clientHeight < content.scrollHeight - 1);
+      drag.mode = canScroll ? "scroll" : "world";
+    }
     drag.velocityX = dx;
     drag.velocityY = dy;
     drag.lastMove = performance.now();
     drag.touch = event.pointerType === "touch";
+    if (drag.mode === "scroll") {
+      drag.content.scrollTop -= dy;
+      event.preventDefault();
+      return;
+    }
     // The sphere compresses movement near the centre to 1 / soft; this gain undoes that, so the
     // text under the finger follows the finger.
     const gain = panel.config.soft || 1;
@@ -1903,6 +1936,19 @@ export function mountPanels(canvasApi = window.__catalogueCanvas) {
     event.preventDefault();
     updateMapOverlay(false);
     scheduleRender();
+  }
+
+  function flingContent(content, velocity) {
+    let speed = velocity;
+    const step = () => {
+      if (Math.abs(speed) < 0.3 || !content.isConnected) return;
+      const before = content.scrollTop;
+      content.scrollTop -= speed;
+      if (content.scrollTop === before) return;
+      speed *= 0.95;
+      requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
   }
 
   function endDrag(event, panel) {
@@ -1914,10 +1960,14 @@ export function mountPanels(canvasApi = window.__catalogueCanvas) {
       window.__canvasSuppressClickUntil = Date.now() + 350;
       // Touch: a shorter, softer glide (no glide at all if the finger rested before lifting).
       // Trackpad and mouse keep the original feel.
-      const rested = performance.now() - (drag.lastMove || 0) > 90;
+      const rested = performance.now() - (drag.lastMove || 0) > 120;
+      if (drag.mode === "scroll") {
+        if (!rested) flingContent(drag.content, drag.velocityY);
+        return;
+      }
       const gain = panel.config.soft || 1;
       if (drag.touch && rested) panel.inertia = null;
-      else if (drag.touch) panel.inertia = { x: drag.velocityX, y: drag.velocityY, decay: 0.9, gain };
+      else if (drag.touch) panel.inertia = { x: drag.velocityX, y: drag.velocityY, decay: 0.95, gain };
       else panel.inertia = { x: drag.velocityX, y: drag.velocityY, gain };
       scheduleRender();
     } else if (panel.level === 3) {
@@ -1991,9 +2041,16 @@ export function mountPanels(canvasApi = window.__catalogueCanvas) {
   window.addEventListener("click", (event) => {
     if (!(event.target instanceof Element) || !viewport.contains(event.target)) return;
     if (Date.now() <= (window.__canvasSuppressClickUntil || 0)) return;
-    // Map, with text readable: a note's title opens that note in the text panel.
+    // Map, with text readable: a note's title opens that note in the text panel. Only for a
+    // real tap: not at the end of a pinch or while the zoom is still settling.
     const title = event.target.closest(".md-card-title-link");
     const titleNode = title && graph.nodeOf(title.closest(".node[data-node-id]")?.dataset.nodeId);
+    const settled = performance.now() - lastMapScaleChange > 450 && performance.now() > pinchQuietUntil;
+    if (titleNode && !settled) {
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
     if (titleNode && canvasApi.progress(canvasApi.getScale()) >= TEXT_PROGRESS) {
       event.preventDefault();
       event.stopPropagation();
@@ -2019,7 +2076,17 @@ export function mountPanels(canvasApi = window.__catalogueCanvas) {
     showNodeEverywhere(node);
   }, true);
 
+  let lastMapScaleChange = 0;
+  let pinchQuietUntil = 0;
+  viewport.addEventListener("touchstart", (event) => {
+    if (event.touches.length > 1) pinchQuietUntil = performance.now() + 700;
+  }, { passive: true, capture: true });
+  viewport.addEventListener("touchend", (event) => {
+    if (event.touches.length > 0 || performance.now() < pinchQuietUntil) pinchQuietUntil = performance.now() + 500;
+  }, { passive: true, capture: true });
+
   function onMapScale(scale) {
+    lastMapScaleChange = performance.now();
     if (!autoPanels()) scheduleMapTabs();
     const progress = canvasApi.progress(scale);
     const now = performance.now();

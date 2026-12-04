@@ -1,4 +1,5 @@
 const NODE_CLEAR_BAND = 0.74;
+const CULL_WORLD = 3200;
 
 export function projectPoint(point, focus, config, size) {
   const rx = Math.max(1, size.width / 2 - config.insetX);
@@ -47,7 +48,9 @@ export function panelConfig(level, width, height) {
       clearBand: 0,
       soft: 2.8,
       sizeScale: 0.92,
-      cull: 3,
+      // A phone is narrow, so it measures the distance at which notes fade out in the world
+      // instead: notes then stay visible along its borders.
+      cull: width && width <= 760 ? CULL_WORLD * 0.8 / Math.max(1, width / 2 - 46) : 3,
       width,
       height,
     };

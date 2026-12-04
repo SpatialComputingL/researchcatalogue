@@ -260,9 +260,9 @@
   // Desktop: aligned with its own button. Phone: from the left screen edge.
   const DROPDOWN_TUCK = 14;
   // Phone: the heading shows the lower 55% of its capital height, whatever font the device uses.
-  // Phone: the heading tucks under the menu bar with about 60% of its capitals still showing.
+  // Phone: the heading tucks under the menu bar with about 80% of its capitals still showing.
   // The text's own box comes from a Range, so this holds for whatever font the phone uses.
-  const CAPS_VISIBLE = 0.6;
+  const CAPS_VISIBLE = 0.8;
   const headingTuck = (panel) => {
     const heading = panel.querySelector(".rc-dropdown-heading");
     const text = heading?.firstChild;
@@ -378,7 +378,7 @@
   const originalZoomBy = window.zoomBy;
   const originalResetZoom = window.resetZoom;
   if (!zoomViewport || !zoomCanvas || typeof originalZoomBy !== "function") return;
-  zoomViewport.append(themeButton);
+  document.body.append(themeButton);
   const mainMapNode = [...zoomCanvas.querySelectorAll(".node[data-node-id]")].find((node) =>
     node.querySelector(".md-card-title-link")?.textContent?.trim().toLowerCase()
       === "abstract spatial computing lab",
@@ -1716,7 +1716,7 @@
     },
     frameCanvas: () => frameCanvas(),
   };
-  import("./js/panels.js?v=86d78dc9")
+  import("./js/panels.js?v=3ff4d30d")
     .then(({ mountPanels }) => mountPanels(window.__catalogueCanvas))
     .catch((error) => console.error("Could not initialize the guided reading panels.", error));
 

@@ -3355,13 +3355,32 @@ html body.sp-mobile-panels .rc-dropdown .tour-menu-copy strong {
 
 .theme-night .sp-panel-body[data-level="3"] .sp-card.is-sphere-neighbour,
 .theme-night .sp-panel-body[data-level="3"] .sp-card.is-sphere-focus {
-  border-color: #fff !important;
+  border-color: #000 !important;
 }
 
-/* Text panel: a drag inside a note scrolls the note; only the space between notes moves the world. */
+/* Text panel: drags inside a note are handled by the panel itself (it scrolls the note's text up
+   or down when it can, and otherwise moves the world), so the browser must not take them. */
 .sp-panel-body[data-level="2"] .sp-card,
 .sp-panel-body[data-level="2"] .sp-card .node-content {
-  touch-action: pan-y;
+  touch-action: none;
+}
+
+/* Phone: the reading ruler belongs to the map; text and node use the full width. */
+.sp-mobile-panels .sp-panel-layout:not([data-active-level="1"]) > .reading-scale {
+  display: none;
+}
+
+.sp-mobile-panels .sp-panel-body > .sp-group-layer,
+.sp-mobile-panels .sp-panel-body > .sp-edge-layer,
+.sp-mobile-panels .sp-panel-body > .sp-card-layer {
+  left: 0;
+  width: 100%;
+}
+
+/* The map / text / node row stays above the menus that tuck under it. */
+.sp-mobile-panels .sp-panel-tabs {
+  z-index: 1100;
+  transform: translateZ(0);
 }
 
 .sp-panel-slot { transition-duration: 0.26s; }
