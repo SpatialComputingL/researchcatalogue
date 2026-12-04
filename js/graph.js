@@ -47,7 +47,9 @@ function colorOf(element) {
 }
 
 function titleOf(node) {
-  return node.querySelector(".md-card-title")?.textContent?.trim()
+  if (node.classList.contains("model-preview-node")) return "Lab 3D model";
+  return node.dataset.overviewTitle?.trim()
+    || node.querySelector(".md-card-title")?.textContent?.trim()
     || node.querySelector(".node-content :is(h1, h2, h3, h4, h5, h6)")?.textContent?.trim()
     || node.querySelector(".node-content")?.textContent?.trim().split("\n")[0].slice(0, 48)
     || "Untitled note";
