@@ -18,6 +18,23 @@ function resolveTour(tour, graph) {
   return { ...tour, stops };
 }
 
+const WORDS_PER_MINUTE = 200;
+
+// Reading time of a guide: the text of every note it stops at, plus the guide's own captions.
+function readingMinutes(tour, graph) {
+  const seen = new Set();
+  let words = 0;
+  const count = (text) => (String(text || "").match(/[\p{L}\p{N}]+(?:['’-][\p{L}\p{N}]+)*/gu) || []).length;
+  for (const stop of tour.stops) {
+    words += count(stop.text);
+    if (seen.has(stop.nodeId)) continue;
+    seen.add(stop.nodeId);
+    const element = graph.nodeOf(stop.nodeId)?.element?.querySelector(".node-content");
+    words += count(element?.textContent);
+  }
+  return words ? Math.max(1, Math.round(words / WORDS_PER_MINUTE)) : tour.minutes;
+}
+
 function dot(color, label) {
   const element = document.createElement("span");
   element.className = "tour-route-dot";
@@ -40,7 +57,7 @@ export async function initializeTours(panelApi) {
   button.setAttribute("aria-expanded", "false");
   button.textContent = "↓ GUIDE";
   const menu = document.createElement("div");
-  menu.className = "external-links-panel tour-menu";
+  menu.className = "external-links-panel tour-menu rc-dropdown rc-dropdown-wide";
   menu.hidden = true;
   menu.setAttribute("role", "menu");
   menu.setAttribute("aria-label", "Guides");
@@ -66,7 +83,9 @@ export async function initializeTours(panelApi) {
     button.setAttribute("aria-expanded", "false");
   }
 
-  function placeMenu() {}
+  function placeMenu() {
+    window.__rcPlaceDropdown?.(menu, button);
+  }
   window.addEventListener("resize", () => { if (!menu.hidden) placeMenu(); });
 
   function setButtonState() {
@@ -152,6 +171,10 @@ export async function initializeTours(panelApi) {
 
   function renderMenu() {
     menu.replaceChildren();
+    const heading = document.createElement("strong");
+    heading.className = "rc-dropdown-heading";
+    heading.textContent = "FOLLOW A GUIDELINE";
+    menu.append(heading);
     if (loadError) {
       const message = document.createElement("p");
       message.className = "tour-load-error";
@@ -173,7 +196,8 @@ export async function initializeTours(panelApi) {
       const title = document.createElement("strong");
       title.textContent = tour.title;
       const duration = document.createElement("span");
-      duration.textContent = `${tour.minutes} min`;
+      duration.className = "tour-menu-meta";
+      duration.textContent = `${tour.stops.length} stops · ${tour.readingMinutes} min reading`;
       copy.append(title, duration);
       const route = document.createElement("span");
       route.className = "tour-menu-route";
@@ -197,7 +221,8 @@ export async function initializeTours(panelApi) {
       if (!Array.isArray(data) || !data.every(validTour)) {
         throw new Error("Tour data has an invalid structure.");
       }
-      tours = data.map((tour) => resolveTour(tour, panelApi.graph));
+      tours = data.map((tour) => resolveTour(tour, panelApi.graph))
+        .map((tour) => ({ ...tour, readingMinutes: readingMinutes(tour, panelApi.graph) }));
       renderMenu();
       const params = new URLSearchParams(window.location.search);
       const tour = tours.find((entry) => entry.id === params.get("tour"));

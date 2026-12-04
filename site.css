@@ -3175,3 +3175,144 @@ body.sp-mobile-panels .toolbar {
 /* Zoomed out: the globe and @ symbols of the model and comment notes stay visible */
 body.rc-lod #canvas .node > .overview-node-icon,
 body.rc-lod #canvas .node > .overview-node-icon * { visibility: visible !important; }
+
+
+/* ---------------------------------------------------------------------------------------------
+   Unified dropdowns: CONTENT, LINKS and GUIDE
+   One look for all three. Each slides out from under the lowest bar above it (the toolbar on
+   desktop, the map · text · node row on a phone), so its heading is partly tucked under that
+   bar. site.js sets --dd-top and --dd-left (placeDropdown). Desktop: under its own button.
+   Phone: from the left edge, ending at 80% of the screen; the guide is full width.
+   --------------------------------------------------------------------------------------------- */
+html body .rc-dropdown {
+  position: fixed !important;
+  inset: auto !important;
+  top: var(--dd-top, 40px) !important;
+  left: var(--dd-left, 0px) !important;
+  z-index: -2 !important; /* inside the toolbar, under its own background */
+  box-sizing: border-box;
+  width: 340px !important;
+  max-width: calc(100vw - var(--dd-left, 0px)) !important;
+  max-height: min(72vh, 640px) !important;
+  margin: 0 !important;
+  padding: 0 0 12px !important;
+  overflow: auto !important;
+  overscroll-behavior: contain;
+  border: 1px solid #000 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  background: rgba(255, 255, 255, 0.45) !important;
+  -webkit-backdrop-filter: blur(14px) saturate(140%) !important;
+  backdrop-filter: blur(14px) saturate(140%) !important;
+  color: #000 !important;
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: 14px;
+  line-height: 1.35;
+  text-align: left;
+}
+
+html body .rc-dropdown[hidden] {
+  display: none !important;
+}
+
+html body .rc-dropdown.rc-dropdown-wide {
+  width: 440px !important;
+}
+
+html body.theme-night .rc-dropdown {
+  border-color: #fff !important;
+  background: rgba(0, 0, 0, 0.4) !important;
+  color: #fff !important;
+}
+
+/* Heading: the line that is tucked under the bar */
+html body .rc-dropdown .rc-dropdown-heading {
+  display: block !important;
+  margin: 0 !important;
+  padding: 6px 16px 10px !important;
+  color: currentColor !important;
+  font: 700 13px/16px Arial, Helvetica, sans-serif !important;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* Same horizontal margin (16px) and item rhythm in all three */
+html body .rc-dropdown .contents-panel {
+  max-height: none !important;
+  overflow: visible !important;
+}
+
+html body .rc-dropdown .contents-navigation {
+  max-height: none !important;
+  overflow: visible !important;
+  padding: 0 16px !important;
+}
+
+html body .rc-dropdown .contents-link,
+html body .rc-dropdown .contents-link.is-current,
+html body .rc-dropdown .external-links-list a {
+  padding: 5px 0 !important;
+  color: currentColor !important;
+  font-size: 14px !important;
+  line-height: 1.35 !important;
+}
+
+html body .rc-dropdown .external-links-list {
+  padding: 0 16px !important;
+}
+
+html body .rc-dropdown .tour-menu-item {
+  min-height: 0;
+  padding: 9px 16px !important;
+  border: 0 !important;
+  gap: 16px;
+}
+
+html body .rc-dropdown .tour-menu-copy strong {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+html body .rc-dropdown .tour-menu-copy .tour-menu-meta {
+  font-size: 12px;
+  font-style: italic;
+}
+
+html body .rc-dropdown .tour-route-dot {
+  width: 8px;
+  height: 8px;
+}
+
+/* Phone: from the left edge to 80% of the screen; the guide uses the full width */
+html body.sp-mobile-panels .rc-dropdown {
+  inset: auto !important;
+  top: var(--dd-top, 84px) !important;
+  left: var(--dd-left, 0px) !important;
+  width: 80vw !important;
+  max-width: 80vw !important;
+  max-height: calc(100dvh - var(--dd-top, 90px) - 12px) !important;
+}
+
+html body.sp-mobile-panels .rc-dropdown.rc-dropdown-wide {
+  width: 100vw !important;
+  max-width: 100vw !important;
+  border-right: 0 !important;
+  border-left: 0 !important;
+}
+
+html body.sp-mobile-panels .rc-dropdown .contents-link,
+html body.sp-mobile-panels .rc-dropdown .contents-link.is-current,
+html body.sp-mobile-panels .rc-dropdown .external-links-list a {
+  padding: 7px 0 !important;
+  font-size: 16px !important;
+}
+
+html body.sp-mobile-panels .rc-dropdown .tour-menu-item {
+  padding: 11px 16px !important;
+}
+
+html body.sp-mobile-panels .rc-dropdown .tour-menu-copy strong {
+  font-size: 14px;
+}
